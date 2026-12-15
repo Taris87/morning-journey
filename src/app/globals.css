@@ -1,0 +1,55 @@
+@import "tailwindcss";
+@import "../styles/tokens.css";
+@import "../styles/fonts.css";
+@import "../styles/components.css";
+@import "../styles/scene.css";
+@import "../styles/motion.css";
+@import "../styles/scroll.css";
+@import "../styles/worlds.css";
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+@custom-variant monitor (&:where([data-variant=monitor], [data-variant=monitor] *));
+@custom-variant short (@media (min-width: 56.25rem) and (max-height: 40rem));
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-fill: var(--accent-fill);
+  --color-on-accent: var(--on-accent);
+  --color-warn: var(--warn);
+  --color-focus: var(--focus);
+
+  --font-sans: var(--font-dm-sans), "DM Sans Fallback", system-ui, sans-serif;
+  /* Large headings: DM Sans runs narrower at display sizes, so they have their own fallback. */
+  --font-display: var(--font-dm-sans), "DM Sans Display Fallback", system-ui, sans-serif;
+  --font-mono:
+    var(--font-cascadia), "Cascadia Fallback", "Cascadia Fallback Menlo", ui-monospace, Consolas,
+    monospace;
+
+  --shadow-card: var(--shadow);
+
+  --radius-xs: 5px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 14px;
+  --radius-3xl: 16px;
+  --radius-4xl: 20px;
+
+  --breakpoint-sm: 37.5rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 56.25rem;
+  --breakpoint-xl: 68.75rem;
+  --breakpoint-2xl: 73.75rem;
+
+  --ease-out-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-in-out-soft: cubic-bezier(0.6, 0, 0.2, 1);
+}

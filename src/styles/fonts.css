@@ -1,0 +1,91 @@
+/*
+ * Fallback faces for the two self-hosted fonts (src/lib/fonts.ts). They are only used until the
+ * font files have arrived (`font-display: swap`). They set text as wide and as high as the real
+ * fonts, so the swap hardly moves the page.
+ *
+ * size-adjust: measured advance width of DM Sans and Cascadia Code against the local system font,
+ * per weight range (DM Sans 400 ≈ 1.039 × Arial and 500 ≈ 1.059 × Arial in running text; bold DM
+ * Sans is ≈ 1.02 × Arial Bold in running text but only ≈ 0.935 × in display sizes from 40 px on,
+ * where its optical size axis narrows it: large headings use the display fallback, all other bold
+ * text 0.99, the compromise with the smallest layout difference;
+ * Cascadia Code ≈ 1.066 × Consolas, ≈ 0.973 × Menlo). The vertical overrides carry the ascent and
+ * descent of the real fonts (DM Sans 992/310 per 1000, Cascadia Code 1900/480 per 2048), divided
+ * by size-adjust, so line boxes keep their height.
+ */
+@font-face {
+  font-family: "DM Sans Fallback";
+  src: local("Arial"), local("ArialMT"), local("Helvetica"), local("Liberation Sans");
+  font-weight: 100 450;
+  size-adjust: 103.9%;
+  ascent-override: 95.48%;
+  descent-override: 29.84%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "DM Sans Fallback";
+  src: local("Arial"), local("ArialMT"), local("Helvetica"), local("Liberation Sans");
+  font-weight: 451 599;
+  size-adjust: 105.9%;
+  ascent-override: 93.67%;
+  descent-override: 29.27%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "DM Sans Fallback";
+  src:
+    local("Arial Bold"), local("Arial-BoldMT"), local("Helvetica Bold"),
+    local("Liberation Sans Bold");
+  font-weight: 600 1000;
+  size-adjust: 99%;
+  ascent-override: 100.2%;
+  descent-override: 31.31%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "DM Sans Display Fallback";
+  src:
+    local("Arial Bold"), local("Arial-BoldMT"), local("Helvetica Bold"),
+    local("Liberation Sans Bold");
+  font-weight: 600 1000;
+  size-adjust: 93.5%;
+  ascent-override: 106.1%;
+  descent-override: 33.16%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Cascadia Fallback";
+  src: local("Consolas");
+  font-weight: 200 549;
+  size-adjust: 106.57%;
+  ascent-override: 87.05%;
+  descent-override: 21.99%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Cascadia Fallback";
+  src: local("Consolas Bold"), local("Consolas-Bold");
+  font-weight: 550 700;
+  size-adjust: 106.57%;
+  ascent-override: 87.05%;
+  descent-override: 21.99%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Cascadia Fallback Menlo";
+  src: local("Menlo"), local("Menlo-Regular");
+  font-weight: 200 549;
+  size-adjust: 97.31%;
+  ascent-override: 95.33%;
+  descent-override: 24.09%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Cascadia Fallback Menlo";
+  src: local("Menlo Bold"), local("Menlo-Bold");
+  font-weight: 550 700;
+  size-adjust: 97.31%;
+  ascent-override: 95.33%;
+  descent-override: 24.09%;
+  line-gap-override: 0%;
+}

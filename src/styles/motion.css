@@ -1,0 +1,490 @@
+/*
+ * Motion layer (motion-spec of direction C). Only opacity, transform/scale and clip-path move.
+ * Hidden start states exist only below `html.rv-on`, which JavaScript sets after it has shown
+ * everything already on screen; without JavaScript or with reduced motion nothing is hidden.
+ * Every animation is finite; the workflow signal runs once (WCAG 2.2.2).
+ */
+
+@layer components {
+  :root {
+    --dur-fast: 200ms;
+    --dur-ui: 250ms;
+    --dur-view: 350ms;
+    --dur-header: 450ms;
+    --dur-reveal: 800ms;
+    --dur-load: 900ms;
+    --dur-mask: 1100ms;
+    --dur-bar: 1200ms;
+  }
+
+  /* ---------- Header gives way while scrolling down (not in the monitor) ---------- */
+  .topbar {
+    transition: transform var(--dur-header) var(--ease-out-soft);
+  }
+  .topbar.is-hidden {
+    transform: translateY(-100%);
+  }
+
+  /* ---------- Back-to-top button ---------- */
+  .to-top {
+    transform: translateY(8px);
+    transition:
+      opacity var(--dur-ui) var(--ease-out-soft),
+      transform var(--dur-ui) var(--ease-out-soft),
+      border-color var(--dur-fast);
+  }
+  .to-top.is-visible {
+    transform: none;
+  }
+
+  /* ---------- Count-up: the hidden twin reserves the final width (no layout shift) ---------- */
+  .count {
+    display: inline-grid;
+  }
+  .count > * {
+    grid-area: 1 / 1;
+  }
+  .count-ghost {
+    visibility: hidden;
+  }
+  .count-live {
+    justify-self: end;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* ---------- Hero build-up (CSS only, starts with the first paint) ---------- */
+    [data-load] {
+      animation: mk-rise var(--dur-load) var(--ease-out-soft) both;
+      animation-delay: calc(var(--i, 0) * 90ms + 80ms);
+    }
+    [data-load="mask"] {
+      animation-name: mk-mask;
+      animation-duration: var(--dur-mask);
+    }
+    [data-load="fade"] {
+      animation-name: mk-fade;
+      animation-duration: 1400ms;
+    }
+
+    /* Surname: the green fill sweeps in from the left and back again, starting after the build-up. */
+    .hero h1 .surname-fill {
+      animation: surname-fill 5.2s var(--ease-in-out-soft) 1.2s infinite alternate both;
+    }
+
+    /* ---------- Workflow canvas: nodes in data-flow order, then their connectors ---------- */
+    .wf .node {
+      animation: wf-node-in 350ms var(--ease-out-soft) both;
+      animation-delay: calc(600ms + var(--i, 0) * 80ms);
+    }
+    .wf .node::after {
+      --wf-build: wf-grow-y 250ms var(--ease-out-soft) calc(800ms + var(--i, 0) * 80ms) both;
+      --wf-beam: wf-beam-y 600ms var(--ease-in-out-soft) calc(var(--i, 0) * 600ms + 300ms);
+      animation: var(--wf-build);
+      transform-origin: 50% 0;
+    }
+    @media (min-width: 600px) {
+      .wf .node:nth-child(1)::after,
+      .wf .node:nth-child(2)::after,
+      .wf .node:nth-child(4)::after,
+      .wf .node:nth-child(5)::after {
+        --wf-build: wf-grow-x 250ms var(--ease-out-soft) calc(800ms + var(--i, 0) * 80ms) both;
+        --wf-beam: wf-beam-x 600ms var(--ease-in-out-soft) calc(var(--i, 0) * 600ms + 300ms);
+        transform-origin: 0 50%;
+      }
+      /* The second row runs from right to left; its connectors grow from the right. */
+      .wf .node:nth-child(4)::after,
+      .wf .node:nth-child(5)::after {
+        transform-origin: 100% 50%;
+      }
+    }
+    /* Signal: each node lights up in turn, the connector re-draws towards the next one. */
+    .wf .node::before {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border-radius: inherit;
+      border: 1px solid var(--accent);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .wf.is-running .node::before {
+      animation: wf-pulse 600ms ease-in-out calc(var(--i, 0) * 600ms);
+    }
+    .wf.is-running .node::after {
+      animation: var(--wf-build), var(--wf-beam);
+    }
+    /* The signal arrives at the current step and stays there: nothing ahead of it lights up. */
+    .wf.is-running .node[data-state="current"]::before {
+      animation-duration: 1000ms;
+    }
+    .wf.is-running .node[data-state="current"] ~ .node::before {
+      animation: none;
+    }
+    .wf.is-running .node[data-state="current"]::after,
+    .wf.is-running .node[data-state="current"] ~ .node::after {
+      animation: var(--wf-build);
+    }
+    .wf.is-running.is-paused .node::before,
+    .wf.is-running.is-paused .node::after {
+      animation-play-state: paused;
+    }
+    /* The agent flow of a case builds up when the case is reached (its reveal, also when its
+       gallery card slides in), not with the page load far above it. */
+    .wf.flow .node,
+    .wf.flow .node::after {
+      animation: none;
+    }
+    .rv-on .case:not(.is-in) .wf.flow .node {
+      opacity: 0;
+    }
+    .rv-on .case.is-in .wf.flow .node {
+      animation: wf-node-in 350ms var(--ease-out-soft) both;
+      animation-delay: calc(250ms + var(--i, 0) * 80ms);
+    }
+    .rv-on .case.is-in .wf.flow .node::after {
+      --wf-build: wf-grow-y 250ms var(--ease-out-soft) calc(450ms + var(--i, 0) * 80ms) both;
+      animation: var(--wf-build);
+    }
+    @media (min-width: 600px) {
+      .rv-on .case.is-in .wf.flow .node:nth-child(-n + 5):not(:nth-child(3))::after {
+        --wf-build: wf-grow-x 250ms var(--ease-out-soft) calc(450ms + var(--i, 0) * 80ms) both;
+      }
+    }
+
+    /* ---------- Scroll reveals ---------- */
+    .rv-on [data-rv] {
+      transition:
+        opacity var(--dur-reveal) var(--ease-out-soft),
+        transform var(--dur-reveal) var(--ease-out-soft);
+      transition-delay: calc(min(var(--i, 0), 3) * 70ms);
+    }
+    .rv-on [data-rv]:not(.is-in) {
+      opacity: 0;
+      transform: translateY(26px);
+    }
+    .minis > .mini:nth-child(4n + 2) {
+      --i: 1;
+    }
+    .minis > .mini:nth-child(4n + 3) {
+      --i: 2;
+    }
+    .minis > .mini:nth-child(4n + 4) {
+      --i: 3;
+    }
+
+    /* Section heads: path, heading, intro and filter one after another. */
+    .rv-on .shead[data-rv]:not(.is-in),
+    .rv-on .case[data-rv]:not(.is-in) {
+      opacity: 1;
+      transform: none;
+    }
+    .rv-on .shead .path,
+    .rv-on .shead > div:last-child > *,
+    .rv-on .case > .media,
+    .rv-on .case > div:last-child > * {
+      transition:
+        opacity var(--dur-reveal) var(--ease-out-soft),
+        transform var(--dur-reveal) var(--ease-out-soft);
+    }
+    .rv-on .shead:not(.is-in) .path,
+    .rv-on .shead:not(.is-in) > div:last-child > * {
+      opacity: 0;
+      transform: translateY(26px);
+    }
+    .rv-on .shead > div:last-child > :nth-child(1) {
+      transition-delay: 140ms;
+    }
+    .rv-on .shead > div:last-child > :nth-child(n + 2) {
+      transition-delay: 210ms;
+    }
+
+    /* Case studies: the media slides in from its own side, the text column follows. */
+    .rv-on .case:not(.is-in) > .media {
+      opacity: 0;
+      transform: translateY(26px);
+    }
+    .rv-on .case:not(.is-in) > div:last-child > * {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    .rv-on .case > div:last-child > :nth-child(1) {
+      transition-delay: 120ms;
+    }
+    .rv-on .case > div:last-child > :nth-child(2) {
+      transition-delay: 190ms;
+    }
+    .rv-on .case > div:last-child > :nth-child(3) {
+      transition-delay: 260ms;
+    }
+    .rv-on .case > div:last-child > :nth-child(4) {
+      transition-delay: 330ms;
+    }
+    .rv-on .case > div:last-child > :nth-child(n + 5) {
+      transition-delay: 400ms;
+    }
+    /* Sideways only in the two-column layout, where the page margin absorbs the offset. */
+    @media (min-width: 900px) {
+      .rv-on .case:not(.is-in) > .media[data-side="left"] {
+        transform: translateX(-24px);
+      }
+      .rv-on .case:not(.is-in) > .media[data-side="right"] {
+        transform: translateX(24px);
+      }
+    }
+
+    /* Key figures: the scale bars fill after the card has arrived. */
+    .rv-on .metric .scale i {
+      transition: transform var(--dur-bar) var(--ease-out-soft);
+      transition-delay: calc(200ms + min(var(--i, 0), 3) * 70ms);
+    }
+    .rv-on .metric:not(.is-in) .scale i {
+      transform: scaleX(0);
+    }
+
+    /* Commit graph: each rail segment draws down to the next commit, the dot settles. */
+    .rv-on .commit:not(:last-child)::after {
+      transform-origin: 50% 0;
+      transition: transform var(--dur-bar) var(--ease-out-soft) 200ms;
+    }
+    .rv-on .commit:not(.is-in)::after {
+      transform: scaleY(0);
+    }
+    .rv-on .commit::before {
+      transition: transform 300ms var(--ease-out-soft) 150ms;
+    }
+    .rv-on .commit:not(.is-in)::before {
+      transform: scale(0.6);
+    }
+
+    /* Grade grid: cells appear one after another. */
+    .rv-on .gcard .heat li {
+      transition:
+        opacity 300ms var(--ease-out-soft),
+        transform 300ms var(--ease-out-soft);
+      transition-delay: calc(250ms + var(--c, 0) * 40ms);
+    }
+    .rv-on .gcard:not(.is-in) .heat li {
+      opacity: 0;
+      transform: scale(0.85);
+    }
+
+    /* ---------- Career details open with their height (where interpolate-size exists) ---------- */
+    :root {
+      interpolate-size: allow-keywords;
+    }
+    .commit-details {
+      overflow: clip;
+      overflow-clip-margin: 6px;
+      transition:
+        height var(--dur-view) var(--ease-out-soft),
+        margin-top var(--dur-view) var(--ease-out-soft),
+        padding-top var(--dur-view) var(--ease-out-soft),
+        opacity 200ms var(--ease-out-soft) 100ms,
+        display var(--dur-view) allow-discrete;
+    }
+    .commit-details[hidden] {
+      height: 0;
+      margin-top: 0;
+      padding-top: 0;
+      opacity: 0;
+      transition-delay: 0ms;
+    }
+    @starting-style {
+      .commit-details:not([hidden]) {
+        height: 0;
+        margin-top: 0;
+        padding-top: 0;
+        opacity: 0;
+      }
+    }
+
+    /* ---------- Dialogs ---------- */
+    .dlg {
+      opacity: 0;
+      scale: 0.98;
+      transition:
+        opacity 220ms var(--ease-out-soft),
+        scale 220ms var(--ease-out-soft),
+        overlay 220ms allow-discrete,
+        display 220ms allow-discrete;
+    }
+    .dlg[open] {
+      opacity: 1;
+      scale: 1;
+    }
+    @starting-style {
+      .dlg[open] {
+        opacity: 0;
+        scale: 0.98;
+      }
+    }
+    .dlg::backdrop {
+      opacity: 0;
+      transition:
+        opacity var(--dur-ui) ease,
+        overlay var(--dur-ui) allow-discrete,
+        display var(--dur-ui) allow-discrete;
+    }
+    .dlg[open]::backdrop {
+      opacity: 1;
+    }
+    @starting-style {
+      .dlg[open]::backdrop {
+        opacity: 0;
+      }
+    }
+  }
+
+  /* ---------- Large portrait: the backdrop fades while the photo flies (Portrait.tsx) ---------- */
+  @media (prefers-reduced-motion: no-preference) {
+    .photo::backdrop {
+      opacity: 1;
+      transition: opacity 0.4s ease;
+    }
+    @starting-style {
+      .photo[open]::backdrop {
+        opacity: 0;
+      }
+    }
+    .photo[data-closing]::backdrop {
+      opacity: 0;
+    }
+    .photo-close {
+      transition: opacity 0.2s ease;
+    }
+    .photo[data-closing] .photo-close {
+      opacity: 0;
+    }
+  }
+
+  /* ---------- Screenshot depth, bound to the scroll position where supported ---------- */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .browser .shot > img {
+        animation: c-depth linear both;
+        animation-timeline: view();
+        animation-range: entry 0% cover 50%;
+      }
+    }
+  }
+
+  /* ---------- View Transitions: project filter and colour mode ---------- */
+  html[data-vt="filter"] [data-cat] {
+    view-transition-name: var(--vtn, none);
+  }
+  /* Keeps the sticky header above the moving projects. */
+  html[data-vt="filter"] .topbar {
+    view-transition-name: topbar;
+  }
+  html.rv-init [data-rv],
+  html.rv-init [data-rv] *,
+  html.rv-init [data-rv]::before,
+  html.rv-init [data-rv]::after,
+  html.rv-init [data-rv] *::before,
+  html.rv-init [data-rv] *::after,
+  html[data-vt="filter"] [data-rv],
+  html[data-vt="filter"] [data-rv] * {
+    transition: none !important;
+  }
+}
+
+html[data-vt="filter"]::view-transition-old(root),
+html[data-vt="filter"]::view-transition-new(root),
+html[data-vt="theme"]::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-vt="filter"]::view-transition-group(*) {
+  animation-duration: var(--dur-view);
+  animation-timing-function: var(--ease-in-out-soft);
+}
+html[data-vt="filter"]::view-transition-old(*):only-child {
+  animation-duration: 200ms;
+}
+html[data-vt="filter"]::view-transition-new(*):only-child {
+  animation-duration: 250ms;
+  animation-delay: 100ms;
+}
+html[data-vt="theme"]::view-transition-new(root) {
+  animation: mk-fade var(--dur-view) ease;
+  mix-blend-mode: normal;
+}
+
+@keyframes mk-rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+@keyframes mk-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* Line mask: the outsets keep ascenders and the outline stroke unclipped at the end. */
+@keyframes mk-mask {
+  from {
+    clip-path: inset(-0.2em -0.1em 100% -0.1em);
+    transform: translateY(30%);
+  }
+  to {
+    clip-path: inset(-0.2em -0.1em -0.2em -0.1em);
+    transform: none;
+  }
+}
+@keyframes wf-node-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes wf-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes wf-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+/* Same motion as the build-up under another name, so the build animation is not restarted. */
+@keyframes wf-beam-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes wf-beam-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes wf-pulse {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  35%,
+  65% {
+    opacity: 1;
+  }
+}
+@keyframes surname-fill {
+  0%,
+  12% {
+    background-size: 0% 100%;
+  }
+  88%,
+  100% {
+    background-size: calc(100% + 0.35em) 100%;
+  }
+}
+@keyframes c-depth {
+  from {
+    scale: 1.06;
+  }
+  to {
+    scale: 1;
+  }
+}

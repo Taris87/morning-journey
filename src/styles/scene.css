@@ -1,0 +1,752 @@
+/*
+ * Desk scene (monitor start view): chrome, layered photo with the projected monitor, lights,
+ * pointer depth and the camera move into the application.
+ */
+
+@layer components {
+  /* Page mode: the scene is shown only while <html data-mode="showcase"> is set. */
+  html:not([data-mode="showcase"]) .showcase-home {
+    display: none;
+  }
+  html[data-mode="showcase"] .app-shell {
+    display: none;
+  }
+  html[data-mode="showcase"] body {
+    background: #111315;
+    color: #f0ece5;
+    overflow-x: hidden;
+  }
+
+  .showcase-home {
+    --showcase-copper: #df9a63;
+    --scene-font: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    min-height: 100svh;
+    padding: 0;
+    overflow: hidden;
+    isolation: isolate;
+    background: #120e0b;
+    color: #f1eee8;
+    font: 400 16px/1.7 var(--scene-font);
+  }
+  /*
+   * Quiet marks around the photo (no header or footer bars): brand top left, language top right,
+   * scroll hint bottom centre and the one button bottom right.
+   */
+  .scene-chrome {
+    position: absolute;
+    z-index: 12;
+    margin: 0;
+    color: #f4eee5;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7);
+  }
+  .showcase-brand {
+    top: clamp(1rem, 3vh, 2rem);
+    left: clamp(1rem, 3vw, 3rem);
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    font: 700 1.25rem/1 var(--scene-font);
+    letter-spacing: 0.05em;
+    text-decoration: none;
+  }
+  .showcase-brand span {
+    color: var(--showcase-copper);
+  }
+  .showcase-lang {
+    top: clamp(1rem, 3vh, 2rem);
+    right: clamp(1rem, 3vw, 3rem);
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+    min-height: 32px;
+    color: #cbbfb2;
+    font: 700 0.8rem/1 var(--scene-font);
+    letter-spacing: 0.08em;
+  }
+  .showcase-language {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 0.2rem;
+    color: #f5e9dc;
+    text-decoration: underline;
+    text-decoration-color: var(--showcase-copper);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.3em;
+  }
+  .showcase-language:hover {
+    color: #ffffff;
+  }
+  .showcase-hint {
+    bottom: clamp(1rem, 3vh, 2rem);
+    left: 50%;
+    translate: -50% 0;
+    display: grid;
+    justify-items: center;
+    gap: 0.7rem;
+    color: #efe6dc;
+    font: 700 0.72rem/1 var(--scene-font);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  /* A mouse outline with its wheel. */
+  .showcase-mouse {
+    position: relative;
+    width: 20px;
+    height: 32px;
+    border: 1.5px solid currentColor;
+    border-radius: 10px;
+    box-shadow: 0 1px 10px rgba(0, 0, 0, 0.5);
+  }
+  .showcase-mouse::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 6px;
+    width: 2px;
+    height: 6px;
+    margin-left: -1px;
+    border-radius: 1px;
+    background: currentColor;
+  }
+  .showcase-home :focus-visible {
+    outline: 3px solid #135f9c;
+    outline-offset: 3px;
+    border-radius: 5px;
+  }
+
+  .showcase-room {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100svh;
+    min-height: 100svh;
+    margin: 0;
+    padding: 0;
+    overflow: clip;
+    isolation: isolate;
+    background: #120e0b;
+  }
+  .showcase-room::before {
+    content: "";
+    position: absolute;
+    inset: -30px;
+    z-index: 0;
+    background-image: var(--scene-url);
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: cover;
+    filter: blur(20px) brightness(0.46) saturate(0.88);
+    transform: scale(1.05);
+    pointer-events: none;
+  }
+  /*
+   * Layered scene. The stage is the box of the photo inside the room (set in pixels by
+   * MonitorScene); camera, night layer and foreground share its coordinate system. The pointer
+   * position arrives as --px/--py (-1 to 1), --fo is the foreground's way to its near position.
+   */
+  .scene-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    container-type: size;
+    --px: 0;
+    --py: 0;
+    --fo: 0;
+  }
+  .scene-camera,
+  .scene-night {
+    position: absolute;
+    inset: 0;
+    /* A little larger than the stage, so the pan never shows an edge. */
+    scale: 1.014;
+    translate: calc(var(--px) * -0.42cqw) calc(var(--py) * -0.26cqw);
+  }
+  .scene-camera {
+    z-index: 1;
+  }
+  .showcase-scene,
+  .scene-night img,
+  .scene-foreground img {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    object-fit: fill;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  .scene-foreground {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 5;
+    /* Box of the cut-out inside the 2400 × 1351 scene: 912 × 1260. */
+    width: 38%;
+    height: 93.264%;
+    /* Same scale as the camera, around the centre of the stage. */
+    transform-origin: 131.579% 53.611%;
+    scale: 1.014;
+    translate: calc((var(--fo) + var(--px)) * -1.15cqw) calc((var(--fo) + var(--py)) * -0.55cqw);
+    pointer-events: none;
+  }
+  .scene-night {
+    z-index: 7;
+    opacity: 0;
+    pointer-events: none;
+  }
+  /* Light of the running monitor on the desk. */
+  .scene-glow {
+    position: absolute;
+    left: 27%;
+    top: 60%;
+    z-index: 2;
+    width: 58%;
+    height: 34%;
+    background: radial-gradient(closest-side, rgba(182, 240, 106, 0.2), rgba(182, 240, 106, 0));
+    mix-blend-mode: screen;
+    opacity: 0.85;
+    pointer-events: none;
+  }
+  .monitor-boot {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    opacity: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(
+        180deg,
+        rgba(214, 255, 170, 0) 38%,
+        rgba(214, 255, 170, 0.85) 50%,
+        rgba(214, 255, 170, 0) 62%
+      ),
+      #0b0f11;
+  }
+
+  /* Loading screen of the starting computer, until the application appears. */
+  .monitor-loading {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 26px;
+    background: radial-gradient(60% 70% at 50% 46%, #141c1e, #0b0f11);
+    color: #e3ebe8;
+    font-family: var(--font-mono);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .monitor-loading p {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font: 600 34px/1 var(--font-mono);
+    letter-spacing: -0.02em;
+  }
+  .monitor-loading i {
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    background: var(--d-accent);
+    box-shadow: 0 0 26px 4px rgb(182 240 106 / 0.45);
+  }
+  .monitor-loading-bar {
+    position: relative;
+    width: 320px;
+    height: 5px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: rgb(227 235 232 / 0.14);
+  }
+  .monitor-loading-bar::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #8fd13c, var(--d-accent));
+    transform: scaleX(0.96);
+    transform-origin: 0 50%;
+  }
+  .monitor-loading small {
+    color: #97a8aa;
+    font: 500 17px/1 var(--font-mono);
+  }
+  /* Three dots that fill up; the space is reserved, so the text stays centred. */
+  .monitor-loading small::after {
+    content: "...";
+    display: inline-block;
+    width: 3ch;
+    overflow: hidden;
+    vertical-align: bottom;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .scene-stage[data-power="boot"] .monitor-loading {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  /*
+   * The dark room: the whole scene is the light switch. A quiet power sign on the lamp and the
+   * standby light of the monitor show what it switches on; both move with the photo.
+   */
+  .scene-switch {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+  .showcase-home .scene-switch:focus-visible {
+    outline: 3px solid #e6a675;
+    outline-offset: -8px;
+    border-radius: 12px;
+  }
+  .scene-marks {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    scale: 1.014;
+    translate: calc(var(--px) * -0.42cqw) calc(var(--py) * -0.26cqw);
+    pointer-events: none;
+  }
+  .scene-mark-lamp {
+    position: absolute;
+    left: 20%;
+    top: 20.4%;
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    margin: -26px 0 0 -26px;
+    border: 1.5px solid #e6a675;
+    border-radius: 50%;
+    background: rgb(18 14 11 / 0.55);
+    color: #f5c79f;
+    transition: scale 0.25s ease;
+  }
+  .scene-mark-lamp svg {
+    width: 24px;
+    height: 24px;
+  }
+  .scene-mark-lamp::after {
+    content: "";
+    position: absolute;
+    inset: -1.5px;
+    border: 1.5px solid #e6a675;
+    border-radius: 50%;
+    opacity: 0;
+  }
+  .showcase-room:has(.scene-switch:is(:hover, :focus-visible)) .scene-mark-lamp {
+    scale: 1.12;
+  }
+  .scene-mark-standby {
+    position: absolute;
+    left: 81.8%;
+    top: 59.6%;
+    width: 6px;
+    height: 6px;
+    margin: -3px 0 0 -3px;
+    border-radius: 50%;
+    background: var(--d-accent);
+    box-shadow: 0 0 10px 3px rgb(182 240 106 / 0.5);
+  }
+  .showcase-hint[data-room="unknown"] {
+    visibility: hidden;
+  }
+  .showcase-power {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+  }
+  .showcase-power svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  /* Lights: off (night layer), lamp (room lit, monitor dark), boot (loading screen), on. */
+  .scene-stage[data-power="off"] .scene-night {
+    opacity: 1;
+  }
+  /* Practically invisible, but painted, so lamp and mug are there the moment the light is. */
+  .scene-stage[data-power="off"] .scene-foreground {
+    opacity: 0.01;
+  }
+  /* Until the night layer has arrived the room simply stays dark. */
+  .scene-stage[data-power="off"] .scene-camera {
+    visibility: hidden;
+  }
+  .scene-stage:not([data-power="on"]) .monitor-frame,
+  .scene-stage:is([data-power="off"], [data-power="lamp"]) :is(.monitor-reflection, .scene-glow) {
+    opacity: 0;
+  }
+  .showcase-room[data-power="off"]::before {
+    opacity: 0.18;
+  }
+
+  /* Steam above the mug: three soft wisps. */
+  .scene-steam {
+    position: absolute;
+    left: 74.5%;
+    top: 62%;
+    width: 15%;
+    height: 17%;
+    opacity: 0;
+  }
+  .scene-steam i {
+    position: absolute;
+    bottom: 0;
+    left: 38%;
+    width: 22%;
+    height: 78%;
+    border-radius: 50%;
+    background: radial-gradient(
+      closest-side,
+      rgba(255, 240, 220, 0.72),
+      rgba(255, 240, 220, 0.26) 55%,
+      rgba(255, 240, 220, 0)
+    );
+    filter: blur(4px);
+    opacity: 0;
+    transform-origin: 50% 100%;
+  }
+  .scene-steam i:nth-child(2) {
+    left: 22%;
+  }
+  .scene-steam i:nth-child(3) {
+    left: 52%;
+  }
+
+  /* Veil for the switch between scene and application (camera move, see ShowcaseProvider). */
+  .mode-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    visibility: hidden;
+    background: var(--d-bg);
+    opacity: 0;
+    pointer-events: none;
+  }
+  /* While the camera moves the veil also takes the pointer, so nothing underneath is hit. */
+  html[data-mode-motion] .mode-veil {
+    visibility: visible;
+    pointer-events: auto;
+  }
+  html[data-mode-motion="in"] .mode-veil {
+    opacity: 1;
+    transition: opacity 300ms ease 400ms;
+  }
+  html[data-mode-motion="out-start"] .mode-veil {
+    opacity: 1;
+  }
+  html[data-mode-motion="settle"] .mode-veil,
+  html[data-mode-motion="out"] .mode-veil {
+    transition: opacity 380ms ease;
+  }
+  .showcase-room {
+    transform-origin: 0 0;
+  }
+  .showcase-room.is-zooming {
+    transition: transform 720ms cubic-bezier(0.7, 0, 0.3, 1);
+    will-change: transform;
+  }
+  .showcase-room.is-zooming-out {
+    transition: transform 820ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    will-change: transform;
+  }
+  html[data-mode-motion="in"] .scene-chrome,
+  html[data-mode-motion="out-start"] .scene-chrome {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .scene-chrome {
+      transition: opacity 280ms ease;
+    }
+    .showcase-room::before {
+      transition: opacity 900ms ease;
+    }
+    .monitor-frame,
+    .monitor-reflection,
+    .scene-glow {
+      transition: opacity 620ms ease;
+    }
+    /* Switching on: the room light comes at once (night layer and foreground have no transition),
+       the monitor starts with a sweep of light, loads, and the application fades in. */
+    .scene-stage.is-intro[data-power="boot"] .monitor-boot {
+      animation: scene-monitor-boot 700ms ease-out both;
+    }
+    .monitor-loading {
+      transition:
+        opacity 420ms ease,
+        visibility 420ms;
+    }
+    .scene-stage[data-power="boot"] .monitor-loading {
+      transition-delay: 260ms;
+    }
+    .scene-stage[data-power="boot"] .monitor-loading-bar::before {
+      animation: scene-loading-bar 1900ms 380ms linear both;
+    }
+    .scene-stage[data-power="boot"] .monitor-loading i {
+      animation: scene-loading-mark 900ms ease-in-out infinite alternate;
+    }
+    .scene-stage[data-power="boot"] .monitor-loading small::after {
+      animation: scene-loading-dots 1200ms steps(4, jump-none) infinite;
+    }
+    .scene-mark-lamp::after {
+      animation: scene-mark-ring 2200ms ease-out infinite;
+    }
+    .scene-mark-standby {
+      animation: scene-mark-standby 1600ms ease-in-out infinite alternate;
+    }
+    .scene-stage.is-steaming .scene-steam {
+      opacity: 1;
+    }
+    .scene-stage.is-steaming .scene-steam i {
+      animation: scene-steam 2600ms ease-out 2 both;
+    }
+    .scene-stage.is-steaming .scene-steam i:nth-child(2) {
+      animation-delay: 500ms;
+    }
+    .scene-stage.is-steaming .scene-steam i:nth-child(3) {
+      animation-delay: 1000ms;
+    }
+  }
+
+  .monitor-plane {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 3;
+    width: 1000px;
+    height: 549px;
+    transform-origin: 0 0;
+    overflow: clip;
+    pointer-events: none;
+    isolation: isolate;
+  }
+  .monitor-frame {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 1000px;
+    height: 549px;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: #0b0f11;
+    pointer-events: auto;
+  }
+  .monitor-reflection {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    background: linear-gradient(
+      116deg,
+      rgba(255, 255, 255, 0.1) 0%,
+      rgba(255, 255, 255, 0.045) 8%,
+      transparent 22%,
+      transparent 82%,
+      rgba(255, 255, 255, 0.035) 100%
+    );
+    box-shadow: inset 0 0 9px rgba(0, 0, 0, 0.16);
+    mix-blend-mode: screen;
+  }
+  .monitor-nav-hitarea {
+    position: absolute;
+    z-index: 6;
+    display: grid;
+    pointer-events: none;
+  }
+  .monitor-nav-hit {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0);
+    color: transparent;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  .monitor-nav-hit:hover {
+    background: rgba(220, 157, 106, 0.09);
+  }
+  .showcase-home .monitor-nav-hit:focus-visible {
+    outline: 2px solid #e2a675;
+    outline-offset: -3px;
+    border-radius: 3px;
+    background: rgba(220, 157, 106, 0.08);
+  }
+  .monitor-nav-hit:active {
+    background: rgba(220, 157, 106, 0.15);
+  }
+
+  /* The one button of the scene, in the amber of the desk lamp. */
+  .showcase-primary {
+    bottom: clamp(1rem, 3vh, 2rem);
+    right: clamp(1rem, 3vw, 3rem);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.9rem;
+    min-height: 44px;
+    padding: 0.6rem 0.95rem;
+    border: 1px solid #e6a675;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #f0bd91, #c77d48);
+    color: #1d1a17;
+    font: 700 0.8rem var(--scene-font);
+    text-shadow: none;
+    cursor: pointer;
+    box-shadow: 0 5px 18px rgba(0, 0, 0, 0.35);
+    transition:
+      transform 0.18s ease,
+      background 0.18s ease;
+  }
+  .showcase-primary:hover {
+    transform: translateY(-2px);
+    background: #f2c59f;
+  }
+  .showcase-primary b {
+    font-size: 1.1rem;
+  }
+
+  /* Portrait-shaped desktop windows: scene keeps its aspect ratio across the full width. */
+  @media (max-aspect-ratio: 1/1) {
+    .showcase-room {
+      width: 100vw;
+      height: auto;
+      min-height: 0;
+      aspect-ratio: 1672 / 941;
+      overflow: hidden;
+      background: #21170f;
+    }
+    .showcase-room::before {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .showcase-primary {
+      transition: none;
+    }
+  }
+}
+
+@keyframes scene-monitor-boot {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.012);
+  }
+  20% {
+    opacity: 1;
+    transform: scaleY(0.012);
+  }
+  60% {
+    opacity: 0.85;
+    transform: scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(1);
+  }
+}
+/* In uneven steps, like a computer that starts. */
+@keyframes scene-loading-bar {
+  0% {
+    transform: scaleX(0);
+  }
+  22% {
+    transform: scaleX(0.34);
+  }
+  40% {
+    transform: scaleX(0.41);
+  }
+  66% {
+    transform: scaleX(0.77);
+  }
+  80% {
+    transform: scaleX(0.82);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+@keyframes scene-loading-mark {
+  from {
+    opacity: 0.45;
+    scale: 0.88;
+  }
+}
+@keyframes scene-loading-dots {
+  from {
+    width: 0;
+    margin-right: 3ch;
+  }
+  to {
+    width: 3ch;
+    margin-right: 0;
+  }
+}
+@keyframes scene-mark-ring {
+  0% {
+    opacity: 0.8;
+    scale: 1;
+  }
+  75%,
+  100% {
+    opacity: 0;
+    scale: 1.75;
+  }
+}
+@keyframes scene-mark-standby {
+  from {
+    opacity: 0.25;
+  }
+}
+@keyframes scene-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(8%) scale(0.6, 0.5);
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-70%) translateX(14%) scale(1.25, 1.4);
+  }
+}

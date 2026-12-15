@@ -1,0 +1,635 @@
+/*
+ * Five worlds. The fixed world stage lies behind the application (WorldStage.tsx);
+ * <html data-world> (1 to 5) names the current world and <html data-world-near> the worlds close
+ * to the viewport (motion/worlds.ts). Without JavaScript neither is set and the first world rests
+ * behind the page. Between two worlds the gate of the next one is a pinned track; while it passes,
+ * motion/portals.ts drives the portal ride on the stage (old world darkens and moves closer, the
+ * next one opens in a window until it fills the screen). With reduced motion, without JavaScript
+ * and in print the worlds simply change.
+ */
+
+@layer components {
+  /* ---------- World stage ---------- */
+  .world-stage {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: -1;
+    width: 100%;
+    /* The large viewport height: the layer never resizes while mobile toolbars come and go. */
+    height: 100vh;
+    height: 100lvh;
+    overflow: hidden;
+    pointer-events: none;
+    background: var(--bg);
+    contain: strict;
+  }
+  .world-scene {
+    position: absolute;
+    inset: 0;
+    display: none;
+    opacity: 0;
+    transition: opacity 900ms var(--ease-in-out-soft);
+    /* Per world: focus of the photo and strength of the dimming haze. At 0.82 muted text keeps
+       at least 4.5:1 over the brightest spots of every photo (measured at 375 and 1440 px);
+       moments without text (portals) may lower it. */
+    --world-pos: 50% 50%;
+    --world-dim: 0.82;
+  }
+  .world-scene img {
+    object-fit: cover;
+    object-position: var(--world-pos);
+  }
+  /* Copy of the photo masked to the lower half (the floor). At rest it lies exactly on the photo;
+     moving it faster than the photo creates depth. */
+  .world-scene .world-depth {
+    -webkit-mask-image: linear-gradient(180deg, transparent 48%, #000 64%);
+    mask-image: linear-gradient(180deg, transparent 48%, #000 64%);
+  }
+  /* The glowing lines alone; phones only. Hidden elsewhere, so desktops never load the files. */
+  .world-scene .world-neon {
+    display: none;
+  }
+  /* Haze and light: dims the photo for the text on top and adds a faint light from the floor. */
+  .world-haze {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(
+        70% 45% at 50% 100%,
+        color-mix(in srgb, var(--accent) 6%, transparent),
+        transparent 70%
+      ),
+      rgb(11 15 17 / var(--haze, var(--world-dim)));
+  }
+  /* Common veil: darker edges under the header and towards the bottom. */
+  .world-veil {
+    position: absolute;
+    z-index: 4;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      rgb(11 15 17 / 0.6) 0%,
+      rgb(11 15 17 / 0) 24%,
+      rgb(11 15 17 / 0) 72%,
+      rgb(11 15 17 / 0.55) 100%
+    );
+  }
+
+  [data-world-scene="1"] {
+    --world-pos: 72% 55%;
+  }
+  [data-world-scene="2"] {
+    --world-pos: 50% 35%;
+  }
+  [data-world-scene="3"] {
+    --world-pos: 50% 45%;
+    --world-dim: 0.84;
+  }
+
+  /* Rendered: the first world without JavaScript, the current world and the worlds nearby. */
+  :root:not([data-world]) [data-world-scene="1"],
+  :root[data-world="1"] [data-world-scene="1"],
+  :root[data-world="2"] [data-world-scene="2"],
+  :root[data-world="3"] [data-world-scene="3"],
+  :root[data-world="4"] [data-world-scene="4"],
+  :root[data-world="5"] [data-world-scene="5"] {
+    display: block;
+    opacity: 1;
+  }
+  :root[data-world-near~="1"] [data-world-scene="1"],
+  :root[data-world-near~="2"] [data-world-scene="2"],
+  :root[data-world-near~="3"] [data-world-scene="3"],
+  :root[data-world-near~="4"] [data-world-scene="4"],
+  :root[data-world-near~="5"] [data-world-scene="5"] {
+    display: block;
+  }
+
+  /*
+   * ---------- Portal ride (motion/portals.ts) ----------
+   * The stage carries `data-portal` and the progress `--a` (the gate rises into view) and `--q`
+   * (its pinned track). The old world ("from") darkens and moves a little closer, its floor
+   * faster than the walls; the next world ("to") opens in a window in the middle that grows to
+   * the full screen while its own floor rushes in; a rim of light frames the window and a glow
+   * from its floor fades as the ride arrives. Only opacity, transforms and clip-path change.
+   * The next world shows clearly in the window: its haze starts at --haze-open and returns to the
+   * resting haze as the window fills the screen (eased, so it stays light for most of the ride).
+   * The gate text keeps its contrast through the soft shade behind it (.world-gate-copy).
+   */
+  .world-scene::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: #06090a;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .world-haze::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      62% 42% at 50% 100%,
+      color-mix(in srgb, var(--accent) 14%, transparent),
+      transparent 72%
+    );
+    opacity: 0;
+  }
+  .world-rim {
+    display: none;
+  }
+  .world-stage[data-portal] {
+    /* Smoothed track progress and the share of the screen the window covers. */
+    --e: calc(var(--q) * var(--q) * (3 - 2 * var(--q)));
+    --s0: 0.2;
+    --s: calc(var(--s0) + (1 - var(--s0)) * var(--e));
+  }
+  .world-stage[data-portal] .world-scene[data-portal-role] {
+    display: block;
+    transition: none;
+  }
+  .world-stage[data-portal] .world-scene[data-portal-role="from"] {
+    z-index: 1;
+    opacity: 1;
+  }
+  .world-scene[data-portal-role="from"]::after {
+    opacity: calc(var(--a) * 0.2 + var(--e) * 0.5);
+  }
+  .world-scene[data-portal-role] :is(.world-img, .world-depth) {
+    transform-origin: 50% 42%;
+  }
+  .world-scene[data-portal-role="from"] .world-img {
+    scale: calc(1 + var(--a) * 0.02 + var(--e) * 0.06);
+  }
+  .world-scene[data-portal-role="from"] .world-depth {
+    scale: calc(1 + var(--a) * 0.04 + var(--e) * 0.14);
+  }
+  .world-stage[data-portal] .world-scene[data-portal-role="to"] {
+    z-index: 2;
+    /* The door appears in the distance while the gate rises, then opens. */
+    opacity: var(--a);
+    clip-path: inset(calc((1 - var(--s)) * 50%) round calc((1 - var(--e)) * 28px));
+    will-change: transform;
+  }
+  .world-stage[data-portal] .world-scene[data-portal-role="to"] {
+    --haze-open: 0.38;
+    --haze: calc(
+      var(--world-dim) - (var(--world-dim) - var(--haze-open)) *
+        (1 - var(--e) * var(--e) * var(--e))
+    );
+  }
+  .world-scene[data-portal-role="to"] .world-img {
+    scale: calc(0.9 + var(--e) * 0.1);
+  }
+  .world-scene[data-portal-role="to"] .world-depth {
+    scale: calc(0.8 + var(--e) * 0.2);
+  }
+  .world-scene[data-portal-role="to"] .world-haze::after {
+    opacity: calc(1 - var(--e));
+  }
+  /* The rim is scaled like the window; its line and glow are divided by the scale, so they keep
+     their width on screen. */
+  .world-stage[data-portal] .world-rim {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: block;
+    border-radius: calc((1 - var(--e)) * 28px / var(--s));
+    box-shadow:
+      0 0 0 calc(1.5px / var(--s)) rgb(182 240 106 / 0.45),
+      0 0 calc(44px / var(--s)) calc(2px / var(--s)) rgb(182 240 106 / 0.14);
+    scale: var(--s);
+    opacity: calc(var(--a) * min(1, (1 - var(--e)) * 4));
+    pointer-events: none;
+  }
+  /* Phones: the same ride without moving photos and without the glow. */
+  @media (max-width: 899px) {
+    .world-stage[data-portal] {
+      --s0: 0.3;
+    }
+    .world-scene[data-portal-role] :is(.world-img, .world-depth) {
+      scale: none;
+    }
+    .world-stage[data-portal] .world-rim {
+      box-shadow: 0 0 0 calc(1.5px / var(--s)) rgb(182 240 106 / 0.45);
+    }
+  }
+  /* Monitor of the desk scene (1000 × 549): a quieter ride. */
+  [data-variant="monitor"] .world-stage[data-portal] {
+    --s0: 0.45;
+  }
+  [data-variant="monitor"] .world-scene[data-portal-role] :is(.world-img, .world-depth) {
+    scale: none;
+  }
+  [data-variant="monitor"] .world-stage[data-portal] .world-rim {
+    box-shadow: 0 0 0 calc(1px / var(--s)) rgb(182 240 106 / 0.35);
+  }
+
+  /* ---------- Indicator below the brand: "Welt 2 von 5 · Anwenden" ---------- */
+  .ident {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+  }
+  .ident.has-world .brand {
+    min-height: 28px;
+  }
+  .world-ind {
+    /* Aligned with the brand text after its square. */
+    padding-left: calc(10px + 0.55rem);
+    color: var(--muted);
+    font: 500 0.64rem/1.25 var(--font-mono);
+    font-feature-settings: "calt" 0;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  /* Until the worlds are tracked (and without JavaScript) the indicator keeps its place unseen. */
+  :root:not([data-world]) .world-ind {
+    visibility: hidden;
+  }
+
+  /* ---------- Hero: the first world fills the screen, the world bar at its foot ---------- */
+  .hero-worlds {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  @media (min-width: 900px) {
+    .hero {
+      display: flex;
+      flex-direction: column;
+      min-height: calc(100svh - 61px);
+    }
+    .hero > .wrap {
+      flex: 1;
+      grid-template-rows: 1fr auto;
+    }
+    .hero-worlds {
+      grid-row: 2;
+    }
+  }
+  /* "Weiter scrollen", vertical in the right margin (wide screens only). */
+  .hero-scroll {
+    display: none;
+  }
+  @media (min-width: 900px) {
+    .hero-scroll {
+      position: absolute;
+      top: 50%;
+      right: max(8px, calc((100% - 1280px) / 4 - 0.4rem));
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      margin: 0;
+      writing-mode: vertical-rl;
+      translate: 0 -50%;
+      color: var(--muted);
+      font-size: 0.64rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      pointer-events: none;
+    }
+    .hero-scroll::before {
+      content: "";
+      width: 1px;
+      height: 4.5rem;
+      background: linear-gradient(180deg, transparent, var(--accent));
+    }
+  }
+
+  /* ---------- World bar ---------- */
+  .world-bar ol {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(8.5rem, 42%);
+    gap: 0.75rem;
+    /* Room for the focus ring inside the scrolling strip. */
+    margin: -6px;
+    padding: 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+  }
+  .world-bar li {
+    min-width: 0;
+    scroll-snap-align: start;
+  }
+  @media (max-width: 599px) {
+    .world-bar ol {
+      grid-auto-columns: 60%;
+    }
+    .world-bar .world-bar-photo {
+      aspect-ratio: 16 / 9;
+    }
+  }
+  @media (min-width: 600px) {
+    .world-bar ol {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      overflow: visible;
+    }
+  }
+  .world-bar a {
+    display: grid;
+    gap: 0.55rem;
+    border-radius: 10px;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .world-bar-photo {
+    position: relative;
+    display: block;
+    aspect-ratio: 14 / 5;
+    overflow: hidden;
+    border-radius: 10px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    transition:
+      border-color 0.2s,
+      box-shadow 0.2s;
+  }
+  .world-bar-photo img {
+    object-fit: cover;
+    opacity: 0.85;
+    filter: brightness(1.35) saturate(1.15);
+    transition: opacity 0.2s;
+  }
+  [data-world-link="1"] .world-bar-photo img {
+    object-position: 72% 62%;
+  }
+  .world-bar a:hover .world-bar-photo {
+    border-color: var(--accent);
+  }
+  .world-bar a:hover img,
+  .world-bar a[aria-current] img {
+    opacity: 1;
+  }
+  .world-bar a[aria-current] {
+    color: var(--accent);
+  }
+  .world-bar a[aria-current] .world-bar-photo {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .world-bar-label {
+    font: 500 0.75rem/1.2 var(--font-mono);
+    font-feature-settings: "calt" 0;
+  }
+  .world-bar-label b {
+    font-weight: 600;
+  }
+
+  /* ---------- Gate at the start of worlds 2 to 5 ---------- */
+  .world-gate {
+    padding-top: clamp(6rem, 18vw, 13rem);
+  }
+  .world-gate-kicker {
+    margin-bottom: 0.9rem;
+    color: var(--accent);
+    font: 500 0.72rem/1.3 var(--font-mono);
+    font-feature-settings: "calt" 0;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .world-gate-name {
+    font: 700 clamp(2.8rem, 9vw, 7rem) / 0.95 var(--font-display);
+    letter-spacing: -0.05em;
+  }
+  .world-gate-intro {
+    max-width: 36rem;
+    margin-top: 1.1rem;
+    font-size: clamp(1.05rem, 1.6vw, 1.3rem);
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  /*
+   * Portal track: the gate pins its text while the ride runs. Its height belongs to the first
+   * layout (like the other pinned tracks), so deep links below it land without offset; reduced
+   * motion, print and no JavaScript (<noscript> in WorldGate) keep the short block.
+   */
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .world-gate {
+      height: 210vh;
+      padding-top: 0;
+    }
+    .world-gate-stage {
+      position: sticky;
+      top: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      height: 100vh;
+      height: 100svh;
+      padding-bottom: clamp(2.5rem, 13vh, 8rem);
+    }
+    [data-variant="monitor"] .world-gate {
+      height: 170vh;
+    }
+    [data-variant="monitor"] .world-gate-stage {
+      padding-bottom: 2.25rem;
+    }
+  }
+  @media screen and (prefers-reduced-motion: no-preference) and (max-width: 899px) {
+    .world-gate {
+      height: 150vh;
+    }
+  }
+  /* The text drifts up a little while the track is pinned. */
+  .sc-on .world-gate-stage > .wrap {
+    translate: 0 calc((0.5 - var(--p, 0.5)) * 5vh);
+  }
+  /* Soft shade behind the gate text: the next world opens brightly behind it during the ride. A
+     feathered box (the shadow fades its edges) instead of a radial gradient, so the corners of
+     the text are covered as well. */
+  .world-gate-copy {
+    position: relative;
+    isolation: isolate;
+    width: fit-content;
+    max-width: 100%;
+  }
+  .sc-on .world-gate-copy::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -0.5rem -1rem;
+    border-radius: 2rem;
+    background: rgb(11 15 17 / 0.45);
+    box-shadow: 0 0 3rem 2rem rgb(11 15 17 / 0.45);
+    pointer-events: none;
+  }
+
+  /*
+   * Phones and tablets: a simpler stage without the depth copy, and brighter worlds. Cards and
+   * text cover most of a narrow screen, so the haze that suits a desktop left almost nothing of
+   * the photos. The haze is lighter here; text that stands directly on a photo gets the same soft
+   * shade as the gates instead, and the muted text is a little lighter (tokens.css). Measured at
+   * 390 and 768 px: at least 4.5:1 for text, 3:1 for large headings.
+   */
+  @media screen and (max-width: 899px) {
+    .world-scene .world-depth {
+      display: none;
+    }
+    .world-scene .world-neon {
+      display: block;
+      opacity: 0.9;
+    }
+    [data-world-scene="1"] {
+      --world-pos: 80% 55%;
+      --world-dim: 0.38;
+    }
+    [data-world-scene="2"] {
+      --world-dim: 0.54;
+    }
+    [data-world-scene="3"] {
+      --world-dim: 0.4;
+    }
+    [data-world-scene="4"] {
+      --world-dim: 0.4;
+    }
+    [data-world-scene="5"] {
+      --world-dim: 0.5;
+    }
+    .world-stage[data-portal] .world-scene[data-portal-role="to"] {
+      --haze-open: 0.2;
+    }
+    .world-veil {
+      background: linear-gradient(
+        180deg,
+        rgb(11 15 17 / 0.35) 0%,
+        rgb(11 15 17 / 0) 20%,
+        rgb(11 15 17 / 0) 78%,
+        rgb(11 15 17 / 0.4) 100%
+      );
+    }
+    .app-shell
+      :where(
+        .hero .wrap > div:first-child,
+        .hero-worlds,
+        .statement .wrap,
+        .shead,
+        .case > div:not(.media),
+        .voices-head,
+        .voices-note,
+        .hint
+      ) {
+      position: relative;
+      isolation: isolate;
+    }
+    .app-shell
+      :where(
+        .hero .wrap > div:first-child,
+        .hero-worlds,
+        .statement .wrap,
+        .shead,
+        .case > div:not(.media),
+        .voices-head,
+        .voices-note,
+        .hint
+      )::before,
+    .sc-on .world-gate-copy::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset: -0.25rem -0.5rem;
+      border-radius: 1.5rem;
+      background: rgb(11 15 17 / 0.72);
+      box-shadow: 0 0 1.75rem 1rem rgb(11 15 17 / 0.72);
+      pointer-events: none;
+    }
+  }
+
+  /*
+   * Phones and tablets: accent text and lines next to the glowing lines of the photos looked flat.
+   * They get the same light: a bright core on lines, and a yellow-green glow around both.
+   */
+  @media screen and (max-width: 899px) {
+    .app-shell {
+      --neon-core: color-mix(in srgb, var(--accent) 55%, #fff);
+      --neon-text: 0 0 0.7em rgb(176 244 72 / 0.5);
+      --neon-line: 0 0 4px 1px rgb(188 248 92 / 0.85), 0 0 14px 3px rgb(160 232 56 / 0.5);
+    }
+    .app-shell
+      :is(
+        .mainnav a span,
+        .wf-head em,
+        .node small,
+        .path,
+        .cid,
+        .mod .tab b,
+        .facts dt,
+        .card h3,
+        .voices-head,
+        .commit:not(.old) time,
+        .branch-chip,
+        .cgrid small,
+        .stage-kicker,
+        .stage-chapters time,
+        .statement-kicker,
+        .statement-text .accent,
+        .world-gate-kicker,
+        .world-bar a[aria-current]
+      ) {
+      text-shadow: var(--neon-text);
+    }
+    /* Timeline: a light tube like the ones on the floor. */
+    .commit:not(.old, :last-child)::after {
+      width: 3px;
+      border-radius: 2px;
+      background: var(--neon-core);
+      box-shadow: var(--neon-line);
+    }
+    .commit:not(.old)::before {
+      border-color: var(--neon-core);
+      box-shadow: var(--neon-line);
+    }
+    .graph-fill::before {
+      width: 3px;
+      border-radius: 2px;
+      background: var(--neon-core);
+      box-shadow: var(--neon-line);
+    }
+    .graph-fill i {
+      background: var(--neon-core);
+    }
+    .branch-chip,
+    .node[data-state="current"],
+    .flow .node:last-child {
+      box-shadow: 0 0 12px -1px rgb(160 232 56 / 0.5);
+    }
+    .layer,
+    .layer[data-layer] {
+      border-left-color: var(--neon-core);
+      box-shadow: -7px 0 16px -6px rgb(170 240 64 / 0.75);
+    }
+    .stage-meter i,
+    .scale i,
+    .read-progress i {
+      background: var(--neon-core);
+      box-shadow: var(--neon-line);
+    }
+    /* The line that turns the production hall into the server hall: the same light tube. */
+    .stage-scan {
+      background: var(--neon-core);
+      box-shadow:
+        0 0 7px 2px rgb(188 248 92 / 0.95),
+        0 0 28px 9px rgb(170 240 64 / 0.7),
+        0 0 90px 30px rgb(160 232 56 / 0.3);
+    }
+    .stage-scan::before {
+      background: linear-gradient(270deg, rgb(170 240 64 / 0.36), transparent);
+    }
+    .stage-scan::after {
+      background: linear-gradient(90deg, rgb(170 240 64 / 0.24), transparent);
+    }
+    .stage-words .arrow {
+      filter: drop-shadow(0 0 6px rgb(170 240 64 / 0.7));
+    }
+  }
+
+  @media print {
+    .world-stage {
+      display: none;
+    }
+  }
+}

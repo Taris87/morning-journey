@@ -1,0 +1,163 @@
+/*
+ * Colour tokens. Light values live on :root, dark source values as --d-*.
+ * The dark assignment list is written twice (system preference without a manual choice,
+ * and a manual dark choice); a unit test keeps both blocks identical.
+ */
+:root {
+  color-scheme: light;
+  --bg: #f4efe6;
+  --bg-2: #ebe4d7;
+  --surface: #fffcf6;
+  --surface-2: #f8f3ea;
+  --line: #ddd3c2;
+  --line-strong: #b3a690;
+  --text: #1a1814;
+  --muted: #5f5747;
+  --accent: #3a6a08;
+  --accent-fill: #c4f07a;
+  --on-accent: #0f1618;
+  --warn: #8a5a00;
+  --dot: rgba(70, 52, 24, 0.14);
+  --focus: #3a6a08;
+  --ph-bg: rgba(200, 60, 40, 0.12);
+  --ph-line: rgba(200, 60, 40, 0.6);
+  --shadow: 0 1px 2px rgba(70, 52, 24, 0.07), 0 12px 30px -18px rgba(70, 52, 24, 0.28);
+  /* Outline of the hero surname: primary green in light mode, so the lime fill reads clearly. */
+  --name-stroke: #3a6a08;
+  /* Photographic backdrops (dark night scenes): turned into a light, warm print in light mode. */
+  --scene-opacity: 0.42;
+  --scene-filter: invert(1) hue-rotate(180deg) saturate(0.5) sepia(0.18) brightness(1.04);
+
+  --d-bg: #0b0f11;
+  --d-bg-2: #10161a;
+  --d-surface: #131a1e;
+  --d-surface-2: #182126;
+  --d-line: #26333a;
+  --d-line-strong: #3a4b53;
+  --d-text: #e3ebe8;
+  --d-muted: #97a8aa;
+  --d-accent: #b6f06a;
+  --d-accent-fill: #b6f06a;
+  --d-on-accent: #0b0f11;
+  --d-warn: #f2c063;
+  --d-dot: rgba(227, 235, 232, 0.09);
+  --d-focus: #b6f06a;
+  --d-name-stroke: #e3ebe8;
+  --d-scene-opacity: 0.62;
+  --d-scene-filter: none;
+  --d-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 20px 40px -24px rgba(0, 0, 0, 0.9);
+}
+
+/* dark-assignment:start system */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: var(--d-bg);
+    --bg-2: var(--d-bg-2);
+    --surface: var(--d-surface);
+    --surface-2: var(--d-surface-2);
+    --line: var(--d-line);
+    --line-strong: var(--d-line-strong);
+    --text: var(--d-text);
+    --muted: var(--d-muted);
+    --accent: var(--d-accent);
+    --accent-fill: var(--d-accent-fill);
+    --on-accent: var(--d-on-accent);
+    --warn: var(--d-warn);
+    --dot: var(--d-dot);
+    --focus: var(--d-focus);
+    --shadow: var(--d-shadow);
+    --name-stroke: var(--d-name-stroke);
+    --scene-opacity: var(--d-scene-opacity);
+    --scene-filter: var(--d-scene-filter);
+  }
+}
+/* dark-assignment:end system */
+
+/* dark-assignment:start manual */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: var(--d-bg);
+  --bg-2: var(--d-bg-2);
+  --surface: var(--d-surface);
+  --surface-2: var(--d-surface-2);
+  --line: var(--d-line);
+  --line-strong: var(--d-line-strong);
+  --text: var(--d-text);
+  --muted: var(--d-muted);
+  --accent: var(--d-accent);
+  --accent-fill: var(--d-accent-fill);
+  --on-accent: var(--d-on-accent);
+  --warn: var(--d-warn);
+  --dot: var(--d-dot);
+  --focus: var(--d-focus);
+  --shadow: var(--d-shadow);
+  --name-stroke: var(--d-name-stroke);
+  --scene-opacity: var(--d-scene-opacity);
+  --scene-filter: var(--d-scene-filter);
+}
+/* dark-assignment:end manual */
+
+/*
+ * The application (/de, /en) is always dark; the legal pages share its root layout and keep
+ * following the system. Pure CSS, so the first paint is already dark. `.app-shell` also carries
+ * `.force-dark` for browsers without :has().
+ */
+/* dark-assignment:start application */
+:root:has(.app-shell) {
+  color-scheme: dark;
+  --bg: var(--d-bg);
+  --bg-2: var(--d-bg-2);
+  --surface: var(--d-surface);
+  --surface-2: var(--d-surface-2);
+  --line: var(--d-line);
+  --line-strong: var(--d-line-strong);
+  --text: var(--d-text);
+  --muted: var(--d-muted);
+  --accent: var(--d-accent);
+  --accent-fill: var(--d-accent-fill);
+  --on-accent: var(--d-on-accent);
+  --warn: var(--d-warn);
+  --dot: var(--d-dot);
+  --focus: var(--d-focus);
+  --shadow: var(--d-shadow);
+  --name-stroke: var(--d-name-stroke);
+  --scene-opacity: var(--d-scene-opacity);
+  --scene-filter: var(--d-scene-filter);
+}
+/* dark-assignment:end application */
+
+/* Narrow screens show the photos of the worlds brighter (worlds.css); lighter text and accent there. */
+@media screen and (max-width: 899px) {
+  :root:has(.app-shell),
+  .app-shell.force-dark {
+    --muted: #b7c4c6;
+    /* The accent as bright and yellow as the glowing lines in the photos (worlds.css adds the glow). */
+    --d-accent: #c9fb6b;
+    --d-accent-fill: #c9fb6b;
+  }
+}
+
+/* A block that stays dark in both colour modes (photographic stages, contact card). */
+.force-dark {
+  color-scheme: dark;
+  --bg: var(--d-bg);
+  --bg-2: var(--d-bg-2);
+  --surface: var(--d-surface);
+  --surface-2: var(--d-surface-2);
+  --line: var(--d-line);
+  --line-strong: var(--d-line-strong);
+  --text: var(--d-text);
+  --muted: var(--d-muted);
+  --accent: var(--d-accent);
+  --accent-fill: var(--d-accent-fill);
+  --on-accent: var(--d-on-accent);
+  --warn: var(--d-warn);
+  --dot: var(--d-dot);
+  --focus: var(--d-focus);
+  --shadow: var(--d-shadow);
+  --name-stroke: var(--d-name-stroke);
+  --scene-opacity: var(--d-scene-opacity);
+  --scene-filter: var(--d-scene-filter);
+  color: var(--text);
+}

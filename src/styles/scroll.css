@@ -1,0 +1,1360 @@
+/*
+ * Scroll-linked layer. src/motion/scroll-scenes.ts writes the progress of every `[data-sc]`
+ * element into `--p` (0 to 1, softly eased). Movement exists only below `html.sc-on`, which is
+ * set while the scenes run; without JavaScript or with reduced motion every block shows its
+ * resting state. Elements that also carry a CSS load animation move through the individual
+ * `translate`/`scale`/`rotate` properties, so the two never overwrite each other.
+ */
+
+/* Scroll progress of an element for itself (`data-sc-var`, motion/scroll-scenes.ts). It does not
+   inherit; a part inside that moves with it asks for it with `--here: inherit`. */
+@property --here {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+/* The same for elements that start at rest and leave: 0 until the first value is written. */
+@property --gone {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* Progress of one chip on its way; a number, so the formula around it stays cheap. */
+@property --t {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+/* How far a card or layer is assembled: for that part only, not for everything inside it. */
+@property --as {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+/* Depth of a card in the stack on phones; not inherited, so a change restyles the card only. */
+@property --past {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@layer components {
+  /* ---------- Reading progress (header line and back-to-top ring) ---------- */
+  .read-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    overflow: hidden;
+    pointer-events: none;
+    display: none;
+  }
+  .read-progress i {
+    display: block;
+    height: 100%;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--accent) 25%, transparent),
+      var(--accent)
+    );
+    transform-origin: 0 50%;
+    transform: scaleX(var(--p, 0));
+  }
+  .to-top .to-top-ring {
+    position: absolute;
+    inset: -1px;
+    width: calc(100% + 2px);
+    height: calc(100% + 2px);
+    rotate: -90deg;
+    overflow: visible;
+    pointer-events: none;
+    display: none;
+  }
+  .to-top-ring circle {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-dasharray: 100;
+    stroke-dashoffset: calc(100 - var(--p, 0) * 100);
+  }
+  .sc-on .read-progress,
+  .sc-on .to-top .to-top-ring {
+    display: block;
+  }
+
+  /* ---------- Hero (its photo lies on the world stage, worlds.css) ---------- */
+  .hero {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+  }
+
+  /* ---------- Statement ---------- */
+  .statement {
+    border-bottom: 1px solid var(--line);
+  }
+  .statement-stage {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    padding: clamp(4rem, 12vw, 8rem) 0;
+  }
+  /* Ambient light that grows while the statement is read. */
+  .statement-stage::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -20% -10%;
+    background:
+      radial-gradient(
+        40% 45% at 82% 62%,
+        color-mix(in srgb, var(--accent) 11%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(var(--dot) 1px, transparent 1.2px) 0 0 / 22px 22px;
+    -webkit-mask-image: radial-gradient(70% 70% at 60% 55%, #000, transparent 85%);
+    mask-image: radial-gradient(70% 70% at 60% 55%, #000, transparent 85%);
+    opacity: 0.9;
+  }
+  .statement-kicker {
+    display: block;
+    margin-bottom: clamp(1.2rem, 3vw, 2rem);
+    color: var(--accent);
+    font: 500 0.8rem/1 var(--font-mono);
+  }
+  .statement-text {
+    max-width: 17em;
+    font: 650 clamp(1.85rem, 4.6vw, 4.3rem) / 1.08 var(--font-display);
+    letter-spacing: -0.038em;
+    text-wrap: pretty;
+  }
+  .statement-text .accent {
+    color: var(--accent);
+  }
+
+  /* ---------- Case studies: ghost numbers behind the media ---------- */
+  .case > .media {
+    position: relative;
+    isolation: isolate;
+  }
+  .case-num {
+    position: absolute;
+    z-index: -1;
+    top: -0.7em;
+    left: 0;
+    font: 800 clamp(5.5rem, 13vw, 11rem) / 1 var(--font-sans);
+    letter-spacing: -0.06em;
+    color: transparent;
+    -webkit-text-stroke: 1px var(--line-strong);
+    pointer-events: none;
+    user-select: none;
+  }
+  .case.flip .case-num {
+    left: auto;
+    right: 0;
+  }
+
+  /* ---------- Career stage (production hall turns into a software workspace) ---------- */
+  .career-stage {
+    position: relative;
+    margin: clamp(0.5rem, 2vw, 1.25rem) 0 clamp(2rem, 5vw, 3.5rem);
+  }
+  /* Progress of the track for the parts that move with it, and how much of the hall has changed
+     (`--w`; half of it while nothing runs). */
+  .career-stage :is(.stage-sticky, .stage-media, .stage-copy, .stage-words, .stage-meter),
+  .career-stage :is(.stage-img, .stage-scan, .stage-words > *, .stage-meter i) {
+    --gone: inherit;
+  }
+  .career-stage :is(.stage-img, .stage-scan, .stage-words > *) {
+    --w: 0.5;
+  }
+  .stage-sticky {
+    position: relative;
+    width: min(1280px, 100% - 2rem);
+    height: min(80vh, 760px);
+    min-height: 460px;
+    margin-inline: auto;
+    border-radius: 20px;
+    border: 1px solid var(--line-strong);
+    background: var(--bg);
+    overflow: hidden;
+    isolation: isolate;
+    box-shadow: var(--shadow);
+  }
+  @media (min-width: 768px) {
+    .stage-sticky {
+      width: min(1280px, 100% - 4rem);
+    }
+  }
+  .stage-media {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    container-type: inline-size;
+  }
+  .stage-img {
+    object-fit: cover;
+    object-position: 50% 60%;
+  }
+  .stage-img.code {
+    clip-path: inset(0 0 0 calc((1 - var(--w)) * 100%));
+  }
+  .stage-scan {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 4px;
+    margin-left: -2px;
+    background: color-mix(in srgb, var(--accent) 35%, #fff);
+    box-shadow:
+      0 0 12px 3px var(--accent),
+      0 0 44px 12px color-mix(in srgb, var(--accent) 55%, transparent),
+      0 0 120px 36px color-mix(in srgb, var(--accent) 22%, transparent);
+    translate: calc((1 - var(--w)) * 100cqw) 0;
+    opacity: clamp(0, calc(min(var(--w), 1 - var(--w)) * 14), 1);
+    will-change: translate;
+  }
+  /* Light the line throws ahead on the hall it is about to change, and a shorter trail behind. */
+  .stage-scan::before,
+  .stage-scan::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    width: 26cqw;
+  }
+  .stage-scan::before {
+    right: 100%;
+    background: linear-gradient(
+      270deg,
+      color-mix(in srgb, var(--accent) 34%, transparent),
+      transparent
+    );
+  }
+  .stage-scan::after {
+    left: 100%;
+    width: 10cqw;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--accent) 22%, transparent),
+      transparent
+    );
+  }
+  .stage-shade {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(0deg, rgb(6 9 10 / 0.92) 0%, rgb(6 9 10 / 0.74) 26%, rgb(6 9 10 / 0) 52%),
+      linear-gradient(180deg, rgb(6 9 10 / 0.3) 0%, rgb(6 9 10 / 0) 16%);
+  }
+  .stage-copy {
+    position: absolute;
+    inset: auto 0 0;
+    display: grid;
+    gap: clamp(0.8rem, 2vw, 1.2rem);
+    padding: clamp(1.25rem, 3.5vw, 2.5rem);
+  }
+  .stage-kicker {
+    color: var(--accent);
+    font: 500 0.8rem/1 var(--font-mono);
+  }
+  .stage-words {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.15em 0.45em;
+    font: 700 clamp(1.7rem, 4.4vw, 3.9rem) / 1 var(--font-display);
+    letter-spacing: -0.045em;
+  }
+  .stage-words .from {
+    color: var(--muted);
+    opacity: calc(1 - var(--w) * 0.45);
+  }
+  .stage-words .to {
+    opacity: calc(0.45 + var(--w) * 0.55);
+  }
+  .stage-words .arrow {
+    position: relative;
+    width: 1.1em;
+    height: 0.07em;
+    background: var(--accent);
+    transform-origin: 0 50%;
+    scale: calc(0.35 + var(--w) * 0.65) 1;
+  }
+  .stage-words .arrow::after {
+    content: "";
+    position: absolute;
+    right: -0.02em;
+    top: 50%;
+    width: 0.3em;
+    height: 0.3em;
+    border-top: 0.07em solid var(--accent);
+    border-right: 0.07em solid var(--accent);
+    translate: 0 -50%;
+    rotate: 45deg;
+  }
+  .stage-chapters {
+    display: grid;
+    gap: 0.9rem;
+    list-style: none;
+  }
+  @media (min-width: 768px) {
+    .stage-chapters {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.2rem;
+    }
+  }
+  .stage-chapters li {
+    display: grid;
+    gap: 0.2rem;
+    align-content: start;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--line-strong);
+    transition:
+      opacity 0.5s var(--ease-out-soft),
+      border-color 0.5s var(--ease-out-soft),
+      translate 0.5s var(--ease-out-soft);
+  }
+  .stage-chapters time {
+    color: var(--accent);
+    font-size: 0.75rem;
+    font-feature-settings: "calt" 0;
+  }
+  .stage-chapters b {
+    font-weight: 650;
+    font-size: 0.98rem;
+    line-height: 1.3;
+  }
+  .stage-chapters span {
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-feature-settings: "calt" 0;
+  }
+  .stage-meter {
+    height: 2px;
+    background: var(--line);
+    overflow: hidden;
+    display: none;
+  }
+  .stage-meter i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transform-origin: 0 50%;
+    transform: scaleX(var(--gone));
+  }
+
+  /* ---------- Commit graph: a signal travels down the rail ---------- */
+  .graph-wrap {
+    position: relative;
+  }
+  .graph-fill {
+    position: absolute;
+    z-index: 2;
+    left: calc(0.6rem - 1px);
+    top: calc(1.45rem + 6px);
+    width: 2px;
+    height: 0;
+    pointer-events: none;
+    display: none;
+    --g: 1;
+  }
+  .graph-fill::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--accent) 20%, transparent),
+      var(--accent)
+    );
+    box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent);
+    transform-origin: 50% 0;
+    transform: scaleY(var(--g));
+  }
+  .graph-fill i {
+    position: absolute;
+    left: 50%;
+    top: calc(var(--g) * 100%);
+    width: 10px;
+    height: 10px;
+    margin: -5px 0 0 -5px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow:
+      0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent),
+      0 0 22px 2px var(--accent);
+  }
+
+  /* ---------- Skills marquee ---------- */
+  .skill-marquee {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0 0 clamp(1.75rem, 4vw, 2.75rem);
+    padding: clamp(0.8rem, 2vw, 1.3rem) 0;
+    border-block: 1px solid var(--line);
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  }
+  .mq-row {
+    display: flex;
+    width: max-content;
+    white-space: nowrap;
+    font: 700 clamp(2.2rem, 6.4vw, 5.6rem) / 1.08 var(--font-display);
+    letter-spacing: -0.045em;
+  }
+  .mq-set {
+    display: flex;
+  }
+  .mq-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    padding-right: 0.4em;
+  }
+  .mq-item i {
+    width: 0.2em;
+    height: 0.2em;
+    border-radius: 0.04em;
+    background: var(--accent);
+    rotate: 45deg;
+  }
+  .mq-row.outline {
+    color: transparent;
+    -webkit-text-stroke: 1px var(--line-strong);
+  }
+  .mq-row.outline .mq-item i {
+    background: transparent;
+    border: 1px solid var(--accent);
+  }
+
+  /* ---------- Contact: a translucent panel over the fifth world ---------- */
+  .contact {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background-color: color-mix(in srgb, var(--bg) 72%, transparent);
+    border-color: var(--line-strong);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+  #kontakt {
+    padding-bottom: clamp(3rem, 6vw, 5rem);
+  }
+  .contact .cgrid :is(a, .tile) {
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+
+  /* ---------- Section headings: every word rises out of its own mask ---------- */
+  .wd {
+    display: inline-block;
+    vertical-align: top;
+    overflow: clip;
+    padding: 0 0.03em 0.12em;
+    margin: 0 -0.03em -0.12em;
+  }
+  .wd > span {
+    display: inline-block;
+  }
+
+  /* ---------- Pointer light on cards ---------- */
+  @media (hover: hover) {
+    .spot-on :is(.card, .mod, .metric, .commit, .mini, .voice, .cgrid a):hover {
+      background-image: radial-gradient(
+        460px circle at var(--mx, 50%) var(--my, 50%),
+        color-mix(in srgb, var(--accent) 9%, transparent),
+        transparent 62%
+      );
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* Section headings (the reveal of the head itself lives in motion.css). */
+    .rv-on :is(.shead, .contact) .h2 .wd > span {
+      transition: translate 1s var(--ease-out-soft);
+      transition-delay: calc(60ms + var(--wi, 0) * 70ms);
+    }
+    .rv-on :is(.shead, .contact):not(.is-in) .h2 .wd > span {
+      translate: 0 108%;
+    }
+
+    /* Practice modules tip up into place. */
+    .rv-on .mods {
+      perspective: 1400px;
+    }
+    .rv-on .mod {
+      transform-origin: 50% 0;
+      transition-property: opacity, transform;
+      transition-duration: 0.8s, 1.1s;
+      transition-timing-function: var(--ease-out-soft);
+    }
+    .rv-on .mod:not(.is-in) {
+      transform: translateY(40px) rotateX(14deg);
+    }
+
+    /* Profile cards and skill cards: a slightly longer rise with a small scale. */
+    .rv-on :is(.metric, .prof .card, .skills .card, .voice):not(.is-in) {
+      transform: translateY(34px) scale(0.97);
+    }
+  }
+
+  /*
+   * ---------- Pinned tracks ----------
+   * Their height belongs to the layout from the first paint (not only once the scenes run), so a
+   * deep link such as /de#kontakt lands where it should and nothing shifts during hydration.
+   * Reduced motion, print and no JavaScript (<noscript> rules in the components) keep the short,
+   * plain blocks.
+   */
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .statement {
+      height: 200vh;
+    }
+    .statement-stage {
+      position: sticky;
+      top: 0;
+      display: flex;
+      align-items: center;
+      height: 100vh;
+      height: 100svh;
+      padding: 0;
+    }
+    .career-stage {
+      height: 280vh;
+    }
+    .stage-sticky {
+      position: sticky;
+      top: calc((100vh - min(80vh, 760px)) / 2 + 1.5rem);
+    }
+  }
+
+  /*
+   * ---------- Horizontal project gallery (CaseGallery, motion/gallery.ts) ----------
+   * Same condition as GALLERY_QUERY. The track is one viewport plus a step per shown card (`--n`
+   * from the filter); its pinned progress `--p` becomes `--x`, the continuous index of the card in
+   * the middle. Each card knows its place `--k` and its distance `--d` to the middle: the card in
+   * the middle is large and framed, its neighbours tilt away and dim. The section clips the rail
+   * sideways, so nothing scrolls horizontally. Without JavaScript (scripting), with reduced motion
+   * and on smaller or lower windows the cases stay vertical.
+   */
+  @media screen and (scripting: enabled) and (min-width: 1200px) and (min-height: 720px) and (prefers-reduced-motion: no-preference) {
+    #projekte {
+      overflow-x: clip;
+    }
+    .gallery {
+      --card-w: min(58vw, 880px);
+      --gap: clamp(1.75rem, 3vw, 3rem);
+      --x: calc(var(--p, 0) * (var(--n, 1) - 1));
+      height: calc(100vh + (var(--n, 1) - 1) * 58vh);
+    }
+    .gallery-stage {
+      position: sticky;
+      top: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      gap: 0.75rem;
+      height: 100vh;
+      padding: 4.75rem 0 1.4rem;
+    }
+    /* Compact title (left) and hint (right); the title shows once the stage is pinned. */
+    .gallery-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5rem;
+    }
+    .gallery-title {
+      margin: 0;
+      font: 700 clamp(1.45rem, 2.1vw, 1.9rem) / 1.1 var(--font-sans);
+      letter-spacing: -0.035em;
+      opacity: 0;
+      transition: opacity 0.35s var(--ease-out-soft);
+    }
+    .gallery[data-pinned] .gallery-title {
+      opacity: 1;
+    }
+    .gallery-hint {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .gallery-sr {
+      display: block;
+    }
+    .gallery-rail {
+      align-self: center;
+      display: flex;
+      align-items: center;
+      gap: var(--gap);
+      width: max-content;
+      margin-left: calc(50% - var(--card-w) / 2);
+      translate: calc(var(--x) * (var(--card-w) + var(--gap)) * -1) 0;
+      perspective: 1800px;
+      perspective-origin: calc(var(--x) * (var(--card-w) + var(--gap)) + var(--card-w) / 2) 50%;
+    }
+    .gallery-progress {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.75rem;
+      letter-spacing: 0.08em;
+    }
+    .gallery-meter {
+      width: 9rem;
+      height: 2px;
+      overflow: hidden;
+      background: var(--line-strong);
+    }
+    .gallery-meter i {
+      display: block;
+      height: 100%;
+      background: var(--accent);
+      transform-origin: 0 50%;
+      scale: calc((var(--x) + 1) / var(--n, 1)) 1;
+    }
+
+    /* Compact card: medium beside number, title, teaser, stack and the actions. */
+    .gallery .case {
+      --d: calc(var(--k, 0) - var(--x));
+      --ad: max(var(--d), -1 * var(--d));
+      position: relative;
+      flex: 0 0 var(--card-w);
+      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr);
+      align-items: center;
+      gap: 0 clamp(1.25rem, 2.2vw, 2rem);
+      padding: clamp(1.1rem, 1.8vw, 1.6rem);
+      border: 1px solid var(--line-strong);
+      border-radius: 20px;
+      background: color-mix(in srgb, var(--surface) 94%, transparent);
+      box-shadow: var(--shadow);
+      rotate: y calc(clamp(-1, var(--d), 1) * -16deg);
+      scale: calc(1 - min(var(--ad), 1) * 0.12);
+    }
+    /* Neighbours dim, the card in the middle gets the accent frame. */
+    .gallery .case::before,
+    .gallery .case::after {
+      content: "";
+      position: absolute;
+      z-index: 3;
+      inset: -1px;
+      border-radius: inherit;
+      pointer-events: none;
+    }
+    .gallery .case::before {
+      background: rgb(11 15 17 / 0.4);
+      opacity: min(var(--ad), 1);
+    }
+    /* The address in the drawn browser bar is text as well: bright enough to keep 4.5:1 under
+       the dimming layer of a neighbour. */
+    .gallery .case .browser .bar span {
+      color: var(--text);
+    }
+    .gallery .case::after {
+      border: 1.5px solid var(--accent);
+      opacity: calc(1 - min(var(--ad) * 2.5, 1));
+    }
+    .gallery .case.flip > .media {
+      order: 0;
+    }
+    .gallery .case .case-num {
+      display: none;
+    }
+    .sc-on .gallery .case > .media > * {
+      rotate: none;
+      scale: none;
+    }
+    .gallery .case h3 {
+      font-size: clamp(1.3rem, 1.9vw, 1.7rem);
+      line-height: 1.08;
+      margin: 0.45rem 0 0.55rem;
+    }
+    .gallery .case .teaser {
+      display: block;
+      margin-bottom: 0.9rem;
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+    .gallery .case > div > dl > .def {
+      display: none;
+    }
+    .gallery .case .links {
+      margin-top: 1rem;
+    }
+    .gallery .case .links.only-details {
+      display: flex;
+    }
+    .gallery .case .links .details {
+      display: inline-flex;
+    }
+    /* The steps of a project are in the details of its card. */
+    .gallery .case > .media > .case-panel {
+      display: none;
+    }
+  }
+
+  /*
+   * ---------- Card stack on phones and small tablets (CaseGallery, motion/gallery.ts) ----------
+   * Same condition as STACK_QUERY. All cards look alike: a medium of one size, one line for the
+   * number, two for the title, as many whole lines of text as fit (`--room`) ending in "mehr …",
+   * and the actions. A tap opens the whole project in its details
+   * dialog, which also carries the medium, the stack, the links and the texts of the other dialogs
+   * (`stack-only`).
+   */
+  @media screen and (scripting: enabled) and (max-width: 899px) {
+    .case .dlg .stack-only {
+      display: block;
+    }
+    .case .dlg .def.stack-only {
+      display: contents;
+    }
+    .case .dlg .links.stack-only:not(:empty) {
+      display: flex;
+    }
+    .gallery {
+      --slot: clamp(min(26rem, 100svh - 8rem), 68svh, 34rem);
+      --media: min(62vw, var(--slot) * 0.42);
+      --title: 1.25rem;
+      /* Height of a card without its margin, padding, medium, number, title and actions. */
+      --room: calc(var(--slot) - var(--media) - 2.3 * var(--title) - 9.05rem);
+    }
+    .gallery .case:not([hidden]) {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      height: calc(var(--slot) - 1rem);
+      margin-bottom: 1rem;
+      padding: 0.8rem 0.8rem 0.9rem;
+      border: 1px solid var(--line-strong);
+      border-radius: 18px;
+      background: var(--surface);
+      box-shadow: 0 -12px 32px -16px rgb(0 0 0 / 0.7);
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* The card itself is the movement here: its content is there from the start instead of
+       fading in while the card already slides over the pile. */
+    .rv-on .gallery .case:not(.no-reveal) > .media,
+    .rv-on .gallery .case:not(.no-reveal) > div:last-child > * {
+      opacity: 1;
+      transform: none;
+      transition: none;
+      animation: none;
+    }
+    /* The small projects follow right below the pile: bright pictures that fade in while they
+       already pass by look like flicker on a phone, so they are there from the start as well. */
+    .rv-on .minis > .mini[data-rv]:not(.no-reveal),
+    .rv-on .minis > .mini[data-rv]:not(.no-reveal) * {
+      opacity: 1;
+      transform: none;
+      transition: none;
+    }
+    .gallery .case .case-num,
+    .gallery .case > .media > .case-panel,
+    .gallery .case > div > dl,
+    .gallery .case .links > .more,
+    .gallery .case > div:not(.media)::before {
+      display: none;
+    }
+    .sc-on .gallery .case > .media > * {
+      rotate: none;
+      scale: none;
+    }
+
+    /* Medium: the same box on every card. */
+    .gallery .case > .media {
+      flex: none;
+      height: var(--media);
+      overflow: hidden;
+      border-radius: 12px;
+    }
+    .gallery .case > .media > .browser {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      box-shadow: none;
+    }
+    .gallery .case > .media .shot {
+      flex: 1 1 0;
+      min-height: 0;
+      aspect-ratio: auto;
+    }
+    /* Text: one line, two lines, then whole lines up to the actions at the foot. */
+    .gallery .case > div:not(.media) {
+      display: flex;
+      flex: 1 1 0;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .gallery .case > div:not(.media) > .cid {
+      display: block;
+      flex: none;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .gallery .case > div:not(.media) > h3 {
+      display: -webkit-box;
+      flex: none;
+      height: 2.3em;
+      margin: 0.35rem 0 0.45rem;
+      overflow: hidden;
+      font-size: var(--title);
+      line-height: 1.15;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+    .gallery .case .preview {
+      --lh: 1.36rem;
+      position: relative;
+      display: block;
+      flex: none;
+      height: calc(3 * var(--lh));
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: var(--lh);
+      text-wrap: wrap;
+    }
+    @supports (height: round(down, 10px, 3px)) {
+      .gallery .case .preview {
+        height: round(down, var(--room), var(--lh));
+      }
+    }
+    /* "mehr …" closes the last line; the text runs out below it. */
+    .gallery .case .preview i {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      padding-left: 3.5rem;
+      background: linear-gradient(90deg, transparent, var(--surface) 2.6rem);
+      color: var(--accent);
+      font-style: normal;
+      font-weight: 600;
+    }
+    .gallery .case > div:not(.media) > .links {
+      flex-wrap: nowrap;
+      margin-top: auto;
+      padding-top: 0.7rem;
+    }
+    .gallery .case .links.only-details {
+      display: flex;
+    }
+    .gallery .case .links > .details {
+      display: inline-flex;
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .gallery .case .links > :is(a, button) {
+      padding-inline: 0.8rem;
+      white-space: nowrap;
+    }
+    @media (max-width: 384px) {
+      .gallery {
+        --title: 1.12rem;
+      }
+      .gallery .case > div:not(.media) > .links {
+        gap: 0.35rem;
+      }
+      .gallery .case .links > :is(a, button) {
+        padding-inline: 0.55rem;
+        font-size: 0.78rem;
+      }
+    }
+    /* The narrowest phones: three actions still share one line. */
+    @media (max-width: 349px) {
+      .gallery .case > div:not(.media) > .links {
+        gap: 0.25rem;
+      }
+      .gallery .case .links > :is(a, button) {
+        padding-inline: 0.42rem;
+        font-size: 0.74rem;
+      }
+    }
+    /* Tablets: the medium beside the text. */
+    @media (min-width: 600px) {
+      .gallery {
+        --slot: 21rem;
+        --room: calc(var(--slot) - 2.3 * var(--title) - 8.5rem);
+      }
+      .gallery .case:not([hidden]) {
+        flex-direction: row;
+        gap: 1.4rem;
+        padding: 1rem;
+      }
+      .gallery .case > .media {
+        flex: 0 0 50%;
+        align-self: flex-start;
+        height: auto;
+        aspect-ratio: 16 / 11.3;
+      }
+    }
+
+    .dlg .stack-only > .browser {
+      margin-bottom: 1.25rem;
+    }
+    .dlg .stack-only section {
+      margin-top: 1.5rem;
+      padding-top: 0.4rem;
+      border-top: 1px solid var(--line);
+    }
+  }
+  /*
+   * The pile: every card rests below the header; the next one slides over it, while it moves back
+   * a little and dims. `--past` is the depth of a card in the pile (motion/gallery.ts), `--k` its
+   * place. Each card keeps its own layer (will-change), so it is drawn once and only moved while
+   * scrolling. Upright windows only: a low one has no room.
+   */
+  @media screen and (scripting: enabled) and (max-width: 899px) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {
+    .gallery .case:not([hidden]) {
+      position: sticky;
+      top: calc(7.25rem + min(var(--k, 0), 6) * 0.35rem);
+      transform-origin: 50% 0;
+      scale: calc(1 - var(--past) * 0.04);
+      transition: none;
+      will-change: scale;
+    }
+    /* A covered card shows its upper edge only. Without the cut a phone would draw every card of
+       the pile in full on each frame, at the sixth card more than three screens on top of each
+       other, and start to flicker. The card stays in the page for keyboards and screen readers. */
+    .gallery .case[data-covered] {
+      clip-path: inset(-2rem -2rem calc(100% - 3rem));
+    }
+    .gallery .case:not([hidden])::after {
+      --past: inherit;
+      content: "";
+      position: absolute;
+      z-index: 3;
+      inset: -1px;
+      border-radius: inherit;
+      background: rgb(11 15 17 / 0.6);
+      opacity: min(var(--past), 1);
+      pointer-events: none;
+      will-change: opacity;
+    }
+  }
+
+  /* ---------- Scroll-linked movement (only while the scenes run) ---------- */
+
+  /* Hero: name lines drift apart, the workflow canvas tips back. */
+  /* It stays fully visible while it is read and only fades on its last way out. On phones it is
+     almost two screens tall: the worlds at its foot arrive when half of it has already gone, so
+     they fade last of all. (The parts with a load animation fade through a child or filter, the
+     animation keeps hold of their opacity.) */
+  .hero > .wrap,
+  .hero > .wrap > div:first-child,
+  .hero h1,
+  .hero h1 > span,
+  .hero :is(.who, .lead, .status, .ctas, .wf, .hero-worlds, .world-bar) {
+    --gone: inherit;
+  }
+  .sc-on .hero > .wrap > div:first-child {
+    opacity: calc(1 - clamp(0, (var(--gone) - 0.45) * 2.4, 1) * 0.8);
+  }
+  .sc-on .hero .world-bar {
+    opacity: calc(1 - clamp(0, (var(--gone) - 0.78) * 5, 1) * 0.7);
+  }
+  @media (min-width: 900px) {
+    .sc-on .hero .wf {
+      filter: opacity(calc(1 - clamp(0, (var(--gone) - 0.45) * 2.4, 1) * 0.8));
+    }
+  }
+  .sc-on .hero h1 > span:first-child {
+    translate: calc(var(--gone) * -16%) 0;
+  }
+  .sc-on .hero h1 > span:last-child {
+    translate: calc(var(--gone) * 11%) 0;
+  }
+  .sc-on .hero .hero-worlds {
+    translate: 0 calc(var(--gone) * -24px);
+  }
+  .sc-on .hero :is(.who, .lead, .status, .ctas) {
+    translate: 0 calc(var(--gone) * -48px);
+  }
+  .sc-on .hero .wf {
+    transform-origin: 50% 100%;
+    transform: perspective(1400px) rotateX(calc(var(--gone) * 24deg))
+      translateY(calc(var(--gone) * -10%)) scale(calc(1 - var(--gone) * 0.08));
+  }
+
+  /* Statement: the words light up in reading order while its track is pinned. */
+  .sc-on .statement .sw {
+    --q: calc((var(--p, 1) - 0.05) / 0.72);
+    opacity: clamp(0.12, calc((var(--q) - var(--w, 0)) * 9 + 0.12), 1);
+  }
+  .sc-on .statement-kicker {
+    opacity: clamp(0, calc(var(--p, 1) * 8), 1);
+  }
+  .sc-on .statement-stage::before {
+    opacity: calc(0.25 + var(--p, 1) * 0.75);
+    scale: calc(0.92 + var(--p, 1) * 0.12);
+  }
+
+  /* Case studies: the media tips up into the page, the ghost number drifts. */
+  .sc-on .case > .media {
+    --e: clamp(0, calc(var(--p, 1) * 2.5), 1);
+    perspective: 1600px;
+  }
+  .sc-on .case > .media > .browser {
+    transform-origin: 50% 100%;
+    rotate: x calc((1 - var(--e)) * 16deg);
+    scale: calc(0.92 + var(--e) * 0.08);
+  }
+  .sc-on .case-num {
+    translate: 0 calc((0.5 - var(--p, 0.5)) * 90px);
+    opacity: clamp(0.12, calc(var(--p, 1) * 4 - 0.4), 1);
+  }
+  .sc-on .case .browser .shot > img {
+    translate: 0 calc((var(--p, 0.5) - 0.5) * -5%);
+  }
+
+  /* Career stage: the wipe follows the scroll position while its track is pinned. */
+  .sc-on .career-stage :is(.stage-img, .stage-scan, .stage-words > *) {
+    --w: clamp(0, calc((var(--gone) - 0.1) / 0.74), 1);
+  }
+  .sc-on .stage-img {
+    scale: calc(1.16 - var(--gone) * 0.14);
+  }
+  .sc-on .stage-meter {
+    display: block;
+  }
+  .sc-on .career-stage .stage-chapters li {
+    opacity: 0.32;
+  }
+  .sc-on .career-stage[data-sc-step="0"] .stage-chapters li:nth-child(1),
+  .sc-on .career-stage[data-sc-step="1"] .stage-chapters li:nth-child(2),
+  .sc-on .career-stage[data-sc-step="2"] .stage-chapters li:nth-child(3) {
+    opacity: 1;
+    border-top-color: var(--accent);
+  }
+  @media (max-width: 767px) {
+    .sc-on .stage-chapters li {
+      grid-area: 1 / 1;
+      translate: 0 8px;
+    }
+    .sc-on .career-stage .stage-chapters li {
+      opacity: 0;
+    }
+    .sc-on .career-stage[data-sc-step="0"] .stage-chapters li:nth-child(1),
+    .sc-on .career-stage[data-sc-step="1"] .stage-chapters li:nth-child(2),
+    .sc-on .career-stage[data-sc-step="2"] .stage-chapters li:nth-child(3) {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+
+  /* Commit graph: the signal follows the reader. */
+  .sc-on .graph-fill {
+    display: block;
+  }
+  .sc-on .graph-fill {
+    --here: inherit;
+    --g: clamp(0, calc((var(--here) - 0.12) / 0.5), 1);
+  }
+
+  /* Skills: two bands glide against each other, slower than the page scrolls. The way is a length
+     of the screen, not a share of the band: the band is many screens long. `--mid` is the place
+     in the band that passes the middle of the screen (AI engineering, databases). */
+  .skill-marquee {
+    --way: max(42vw, 15rem);
+  }
+  .sc-on .mq-row {
+    --mid: 16.6%;
+    translate: calc(50vw - var(--mid) - (var(--here) - 0.5) * var(--way)) 0;
+  }
+  /* Each band is drawn once and only shifted. */
+  .sc-on .mq-row {
+    will-change: translate;
+  }
+  .sc-on .mq-row.outline {
+    --mid: 8%;
+    translate: calc(50vw - var(--mid) + (var(--here) - 0.5) * var(--way)) 0;
+  }
+
+  /* Credentials: the final grade grows into place. */
+  .sc-on .certs {
+    --e: clamp(0, calc(var(--p, 1) * 2.6), 1);
+  }
+  .sc-on .gcard .g {
+    width: fit-content;
+    transform-origin: 0 85%;
+    scale: calc(0.72 + var(--e) * 0.28);
+  }
+
+  /*
+   * ---------- Assembly ("reverse explosion") ----------
+   * Credential cards and skill cards arrive from scattered positions while their group rises into
+   * view, one shortly after the other (`--o`); the progress belongs to the group, which never moves
+   * itself, so a card's own offset cannot hold it back. The three stack layers start pulled apart
+   * in height and depth and close up, their chips settle into the rows. Only translate and rotate
+   * move, so every part stays readable on the way; at rest, with reduced motion and without
+   * JavaScript all parts are in place. The sections clip sideways, so a scattered card never
+   * widens the page.
+   */
+  .sc-on :is(#nachweise, #kenntnisse) {
+    overflow-x: clip;
+  }
+  .skills > .card,
+  .layers > .layer,
+  .layer > .stack,
+  .layer > .stack > li {
+    --here: inherit;
+  }
+  .sc-on .skills > .card {
+    --as: clamp(0, calc((var(--here) - var(--o, 0)) * 3.2), 1);
+  }
+  .sc-on .certs > .card {
+    --as: clamp(0, calc((var(--p, 1) - var(--o, 0)) * 3.2), 1);
+  }
+  .sc-on :is(.certs, .skills) > .card {
+    translate: calc((1 - var(--as)) * var(--sx, 0px)) calc((1 - var(--as)) * var(--sy, 0px));
+    rotate: calc((1 - var(--as)) * var(--sr, 0deg));
+  }
+  .certs > .card:nth-child(1) {
+    --sx: -9vw;
+    --sy: 110px;
+    --sr: -5deg;
+  }
+  .certs > .card:nth-child(2) {
+    --o: 0.05;
+    --sx: 7vw;
+    --sy: 170px;
+    --sr: 3.5deg;
+  }
+  /* Side by side the cards start further apart than they end, so none covers its neighbour. */
+  .skills > .card:nth-child(4n + 1) {
+    --sx: -64px;
+    --sy: 110px;
+    --sr: -4deg;
+  }
+  .skills > .card:nth-child(4n + 2) {
+    --o: 0.03;
+    --sx: -20px;
+    --sy: 170px;
+    --sr: -1.5deg;
+  }
+  .skills > .card:nth-child(4n + 3) {
+    --o: 0.06;
+    --sx: 20px;
+    --sy: 150px;
+    --sr: 1.5deg;
+  }
+  .skills > .card:nth-child(4n + 4) {
+    --o: 0.09;
+    --sx: 64px;
+    --sy: 100px;
+    --sr: 4deg;
+  }
+  /* One below the other on phones: the group is several screens tall, so each card straightens as
+     it enters itself (`--o` is its place in the group), and it stays within the page. */
+  @media (max-width: 767px) {
+    .sc-on .skills > .card {
+      --as: clamp(0, calc((var(--here) - var(--o, 0)) * 9), 1);
+    }
+    .skills > .card:nth-child(n) {
+      --sx: 0px;
+      --sy: 48px;
+      --sr: -1.5deg;
+    }
+    .skills > .card:nth-child(2n) {
+      --sr: 1.5deg;
+    }
+    .skills > .card:nth-child(2) {
+      --o: 0.17;
+    }
+    .skills > .card:nth-child(3) {
+      --o: 0.37;
+    }
+    .skills > .card:nth-child(4) {
+      --o: 0.6;
+    }
+  }
+  .sc-on .layers {
+    perspective: 1400px;
+  }
+  /* Interface on top comes forward and up, data at the bottom goes back and down. */
+  .sc-on .layers > .layer {
+    --as: clamp(0, calc((var(--here) - 0.06) * 2.8), 1);
+    transform-origin: 50% 50%;
+    translate: 0 calc((1 - var(--as)) * (var(--i, 0) - 1) * 42px)
+      calc((1 - var(--as)) * (1 - var(--i, 0)) * 110px);
+    rotate: x calc((1 - var(--as)) * 16deg);
+  }
+  /*
+   * The chips lie scattered around their places and gather all together while the block moves from
+   * the lower third to the middle of the screen: a long, soft way (`--t`) that can be watched.
+   * On wide screens their order is kept and they start further apart than they end (`--c`), so
+   * none covers another one.
+   */
+  .sc-on .layer .stack li {
+    --t: clamp(0, calc((var(--here) - 0.17) * 2.8), 1);
+    --fly: calc(1 - var(--t) * var(--t) * (3 - 2 * var(--t)));
+    translate: calc(var(--fly) * var(--cx)) calc(var(--fly) * var(--cy));
+    rotate: calc(var(--fly) * var(--cr));
+  }
+  /* Phones: no order to keep, a long flight from both sides of the screen; the section clips what is still outside. */
+  @media (max-width: 899px) {
+    .layer .stack {
+      gap: 0.5rem 0.4rem;
+    }
+    .layer .stack li {
+      --cx: -74vw;
+      --cy: 46px;
+      --cr: -24deg;
+    }
+    .layer .stack li:nth-child(3n + 2) {
+      --cx: 82vw;
+      --cy: 14px;
+      --cr: 20deg;
+    }
+    .layer .stack li:nth-child(3n) {
+      --cx: -56vw;
+      --cy: 78px;
+      --cr: 16deg;
+    }
+    .layer .stack li:nth-child(4n) {
+      --cx: 64vw;
+      --cy: 2px;
+      --cr: -18deg;
+    }
+  }
+  @media (min-width: 900px) {
+    .layer .stack li {
+      --cx: calc(var(--c, 0) * 2.1vw - 14px);
+      --cy: -22px;
+      --cr: -9deg;
+    }
+    .layer .stack li:nth-child(3n + 2) {
+      --cx: calc(var(--c, 0) * 2.1vw + 8px);
+      --cy: 22px;
+      --cr: 7deg;
+    }
+    .layer .stack li:nth-child(3n) {
+      --cx: calc(var(--c, 0) * 2.1vw);
+      --cy: 26px;
+      --cr: 11deg;
+    }
+    .layer .stack li:nth-child(4n) {
+      --cy: -18px;
+    }
+  }
+
+  /*
+   * The skills section once more for phones, linked to the finger by the browser itself: same ways
+   * and same places as above (`cover` is the progress of `data-sc="view"`), but the movement runs
+   * on the compositor, so it stays smooth however busy the page is. Desktops, where a wheel moves
+   * in steps, and browsers without scroll-driven animations keep the eased values of
+   * motion/scroll-scenes.ts.
+   */
+  @supports (animation-timeline: view()) {
+    @media (max-width: 899px) {
+      .sc-on .skill-marquee {
+        view-timeline: --band block;
+        /* Clip instead of hidden: a hidden overflow would become the scroller of the timeline. */
+        overflow: clip;
+      }
+      .sc-on .mq-row {
+        animation: band-glide linear both;
+        animation-timeline: --band;
+      }
+      .sc-on .mq-row.outline {
+        animation-direction: reverse;
+      }
+      .sc-on .layers {
+        view-timeline: --layers block;
+      }
+      .sc-on .layers > .layer {
+        view-timeline: --layer block;
+        animation: layer-close linear both;
+        animation-timeline: --layers;
+        animation-range: cover 6% cover 41%;
+      }
+      .sc-on .layer .stack li {
+        /* Each card has its own flight: from its first edge on screen to well above the middle. */
+        animation: chip-fly cubic-bezier(0.4, 0.12, 0.55, 1) both;
+        animation-timeline: --layer;
+        animation-range: cover 3% cover 62%;
+        translate: none;
+        rotate: none;
+      }
+      .sc-on .skills {
+        view-timeline: --skills block;
+      }
+      .sc-on .skills > .card {
+        --at: calc(var(--o, 0) * 100%);
+        animation: card-arrive linear both;
+        animation-timeline: --skills;
+        animation-range: cover var(--at) cover calc(var(--at) + var(--span, 31%));
+      }
+    }
+    @media (max-width: 767px) {
+      .skills {
+        --span: 11%;
+      }
+    }
+  }
+  @keyframes band-glide {
+    from {
+      translate: calc(50vw - var(--mid) + var(--way) / 2) 0;
+    }
+    to {
+      translate: calc(50vw - var(--mid) - var(--way) / 2) 0;
+    }
+  }
+  @keyframes layer-close {
+    from {
+      translate: 0 calc((var(--i, 0) - 1) * 42px) calc((1 - var(--i, 0)) * 110px);
+      rotate: x 16deg;
+    }
+    to {
+      translate: 0 0 0;
+      rotate: x 0deg;
+    }
+  }
+  @keyframes chip-fly {
+    from {
+      translate: var(--cx) var(--cy);
+      rotate: var(--cr);
+    }
+    to {
+      translate: 0 0;
+      rotate: 0deg;
+    }
+  }
+  @keyframes card-arrive {
+    from {
+      translate: var(--sx, 0px) var(--sy, 0px);
+      rotate: var(--sr, 0deg);
+    }
+    to {
+      translate: 0 0;
+      rotate: 0deg;
+    }
+  }
+
+  /* Contact: the card opens up from a smaller frame. */
+  .sc-on .contact {
+    --e: clamp(0, calc(var(--p, 1) * 3.2), 1);
+    clip-path: inset(
+      calc((1 - var(--e)) * 7%) calc((1 - var(--e)) * 9%) calc((1 - var(--e)) * 7%)
+        calc((1 - var(--e)) * 9%) round 20px
+    );
+  }
+}
