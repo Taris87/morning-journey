@@ -1,0 +1,1136 @@
+/*
+ * The moving version of the journey (see journey.css). It applies from the first paint, so the
+ * height of the page does not change when the script arrives.
+ */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .j-track {
+    height: calc(var(--length) * 1vh);
+    pointer-events: none;
+  }
+
+  /* Every station starts while the one before is still pinned, and fades in above it. */
+  .j-track + .j-track {
+    margin-top: calc((-1 - var(--over, 0)) * 100vh);
+  }
+
+  .j-stage {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100svh;
+    min-height: 0;
+    opacity: var(--in, 0);
+  }
+
+  .j-track:first-child .j-stage {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .j-track[data-live] .j-stage {
+    pointer-events: auto;
+  }
+
+  .j-track[data-covered] .j-stage {
+    opacity: 0;
+  }
+
+  /* The moving layers are composited, so scrolling does not paint the pictures again. */
+  :is(.j-zoom, .j-facade, .j-carriage, .j-tyre img) {
+    will-change: scale;
+  }
+
+  .j-outlook {
+    will-change: translate;
+  }
+
+  /* Marks come and go with the scroll position. They stay reachable with the keyboard: the engine
+     scrolls to whatever gets the focus. */
+  .j-stage [data-on] {
+    opacity: 0;
+    translate: 0 18px;
+    transition:
+      opacity 0.45s,
+      translate 0.7s var(--swift);
+    pointer-events: none;
+  }
+
+  .j-stage [data-on].on {
+    opacity: 1;
+    translate: 0 0;
+    pointer-events: auto;
+  }
+
+  .j-stage .j-shop[data-on] {
+    translate: none;
+  }
+
+  :is(.j-top, .j-hero, .j-practice, .j-profile, .j-board, .j-table, .j-foot, .j-lit) {
+    position: absolute;
+  }
+
+  .j-top,
+  .j-hero {
+    inset: 0 0 auto;
+  }
+
+  .j-facts-plain {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* 05:11 */
+  #halle .j-zoom {
+    scale: calc(1 + clamp(0, (var(--p, 0) - 0.3) / 0.7, 1) * 1.5);
+    transform-origin: calc(50% + (0.183 - 0.5) * max(100vw, 177.78vh))
+      calc(50% + (0.6 - 0.5) * max(56.25vw, 100vh));
+  }
+
+  .j-dark {
+    clip-path: inset(0);
+    transition: clip-path 1.2s steps(7);
+  }
+
+  [data-lit] .j-dark {
+    clip-path: inset(0 0 100% 0);
+  }
+
+  .j-ember {
+    animation: j-ember 3.2s ease-in-out infinite alternate;
+  }
+
+  @keyframes j-ember {
+    from {
+      opacity: 0.18;
+      scale: 0.86;
+    }
+    to {
+      opacity: 0.85;
+      scale: 1.12;
+    }
+  }
+
+  .j-haze {
+    position: absolute;
+    left: 38%;
+    right: 38%;
+    top: 46%;
+    height: 24%;
+    background: radial-gradient(closest-side, rgb(170 210 255 / 0.4), transparent);
+    mix-blend-mode: screen;
+    animation: j-haze 7s ease-in-out infinite alternate;
+  }
+
+  @keyframes j-haze {
+    from {
+      translate: -9% 3%;
+    }
+    to {
+      translate: 9% -4%;
+      scale: 1.35 1.1;
+    }
+  }
+
+  .j-hero {
+    opacity: calc(1 - clamp(0, (var(--p, 0) - 0.26) * 5, 1));
+    translate: 0 calc(var(--p, 0) * -16vh);
+    pointer-events: none;
+  }
+
+  .j-hero .j-status,
+  .j-hint-lit {
+    opacity: 0;
+    transition: opacity 0.7s 0.9s;
+  }
+
+  [data-lit] :is(.j-status, .j-hint-lit) {
+    opacity: 1;
+  }
+
+  .j-hint-dark {
+    transition: opacity 0.3s;
+  }
+
+  [data-lit] .j-hint-dark {
+    opacity: 0;
+  }
+
+  #halle .j-hint {
+    filter: opacity(calc(1 - clamp(0, (var(--p, 0) - 0.2) * 6, 1)));
+  }
+
+  [data-hall]:not([data-lit]) .j-switch {
+    position: absolute;
+    z-index: 4;
+    inset: 0;
+    display: block;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+
+  .journey .j-switch:focus-visible {
+    outline-offset: -8px;
+  }
+
+  /* 05:20: the tyre rises from the press, comes apart, closes again and rolls to the gate */
+  #presse {
+    --rise: clamp(0, (var(--p, 0) - 0.1) / 0.2, 1);
+    --apart: calc(
+      clamp(0, (var(--p, 0) - 0.33) / 0.17, 1) - clamp(0, (var(--p, 0) - 0.85) / 0.08, 1)
+    );
+    --leave: clamp(0, (var(--p, 0) - 0.93) / 0.07, 1);
+  }
+
+  #presse .j-zoom {
+    scale: calc(1.22 - var(--in, 0) * 0.2);
+  }
+
+  #presse .j-stage::before {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    background: rgb(7 10 15);
+    opacity: calc(var(--rise) * 0.74);
+    pointer-events: none;
+  }
+
+  .j-tyre {
+    position: absolute;
+    inset: 0;
+    display: block;
+    padding: 0;
+  }
+
+  .j-tyre li {
+    --tall: min(37vh, 26vw);
+    position: absolute;
+    left: 50%;
+    top: 51%;
+    display: grid;
+    justify-items: center;
+    width: 20vw;
+    height: var(--tall);
+    translate: calc(-50% + (var(--i) - 1.5) * 22.5vw * var(--apart)) -50%;
+  }
+
+  .j-tyre img {
+    width: auto;
+    height: var(--tall);
+    max-height: none;
+    opacity: calc(var(--rise) * 3 - 0.2);
+    rotate: calc(var(--leave) * 200deg);
+    scale: calc(0.34 + var(--rise) * 0.66 - var(--leave) * 0.6);
+    translate: calc((1 - var(--rise)) * -8vw + var(--leave) * 34vw)
+      calc((1 - var(--rise)) * 12vh + var(--leave) * 6vh);
+  }
+
+  .j-tyre li:not(:last-child) img {
+    opacity: calc(var(--apart) * 6);
+  }
+
+  .j-tyre li > div {
+    position: absolute;
+    left: -6%;
+    right: -6%;
+    top: calc(100% + 14px);
+  }
+
+  .j-voice {
+    position: absolute;
+    left: 50%;
+    bottom: clamp(20px, 3.4vh, 40px);
+    width: min(44vw, 760px);
+    margin-left: max(-22vw, -380px);
+    padding: 0;
+    font-size: 0.94em;
+    line-height: 1.4;
+  }
+
+  /* 05:48 */
+  :is(#tor, #strasse, #bahnsteig) .j-stage::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    background:
+      linear-gradient(0deg, rgb(6 10 16 / 0.72), rgb(6 10 16 / 0.3) 30%, transparent 60%),
+      linear-gradient(180deg, rgb(6 10 16 / 0.62), transparent 22%);
+    pointer-events: none;
+  }
+
+  #tor .j-plate canvas:not([data-ready]) {
+    opacity: 0;
+  }
+
+  .j-lines,
+  .j-statement {
+    position: absolute;
+    right: 0;
+    bottom: clamp(26px, 5vh, 54px);
+    width: min(48vw, 820px);
+    padding: 0 var(--edge) 0 0;
+  }
+
+  .j-lines p {
+    position: absolute;
+    left: 0;
+    right: var(--edge);
+    bottom: 0;
+  }
+
+  #tor .j-corner {
+    bottom: calc(clamp(26px, 5vh, 54px) + clamp(90px, 10vw, 180px));
+  }
+
+  .j-statement span {
+    opacity: clamp(0.22, (var(--p, 0) - var(--at)) * 40, 1);
+  }
+
+  /* 06:10 */
+  #strasse .j-zoom {
+    scale: calc(1 + var(--p, 0) * 0.22);
+    transform-origin: 52% 20%;
+  }
+
+  .j-posts {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(clamp(60px, 13vw, 240px) + 34px);
+  }
+
+  .j-posts li {
+    opacity: clamp(0.28, (var(--p, 0) - var(--at)) * 60, 1);
+  }
+
+  /* 06:42 */
+  #bahnsteig .j-zoom {
+    scale: calc(1.16 - var(--in, 0) * 0.1 + clamp(0, (var(--p, 0) - 0.7) / 0.3, 1) * 0.5);
+    transform-origin: 36% 58%;
+  }
+
+  .j-board {
+    right: var(--edge);
+    top: 50%;
+    width: min(54vw, 860px);
+    margin: 0;
+    translate: 0 -50%;
+  }
+
+  /* 07:02 to 08:02: the window frame stays, the worlds pass by */
+  .j-carriage {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100vw, 177.78vh);
+    aspect-ratio: 16 / 9;
+    scale: 1.13;
+    transform-origin: 50% 52%;
+    translate: -50% -50%;
+  }
+
+  .j-train {
+    z-index: 8;
+    display: block;
+    pointer-events: none;
+  }
+
+  .j-window {
+    position: absolute;
+    left: 11%;
+    right: 11%;
+    top: 20.6%;
+    bottom: 17.2%;
+    background: #0b121c;
+    overflow: hidden;
+  }
+
+  .j-passing {
+    position: absolute;
+    inset: 0;
+    display: block;
+    background: linear-gradient(90deg, #0b121c, #22303f 26%, #0e1722 48%, #1b2836 70%, #0b121c) 0
+      0 / 46vw 100%;
+    background-position-x: calc(var(--p, 0) * -2600vw);
+  }
+
+  /* One world leaves in the last eighth of its scene while the next one arrives. */
+  .j-scene {
+    --come: clamp(0, var(--q, 0) / 0.123, 1);
+    --go: clamp(0, (var(--q, 0) - 0.877) / 0.123, 1);
+    --words: calc(
+      clamp(0, (var(--q, 0) - 0.12) / 0.08, 1) - clamp(0, (var(--q, 0) - 0.84) / 0.06, 1)
+    );
+    position: absolute;
+    inset: 0;
+    min-height: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .j-scene[data-first] {
+    --come: 1;
+  }
+
+  .j-scene[data-last] {
+    --go: 0;
+  }
+
+  .j-scene[data-active] {
+    opacity: 1;
+  }
+
+  .j-track[data-live] .j-scene[data-active] {
+    pointer-events: auto;
+  }
+
+  .j-scene::before {
+    opacity: var(--words);
+  }
+
+  .j-view {
+    translate: calc((1 - var(--come)) * 102% - var(--go) * 102%);
+    will-change: translate;
+  }
+
+  .j-view > :is(img[data-front], canvas) {
+    translate: calc((0.5 - var(--q, 0)) * 3%);
+  }
+
+  .j-view > :is(img, canvas) {
+    scale: 1.05;
+  }
+
+  .j-panel {
+    height: 100%;
+    min-height: 0;
+    padding: 16px 12px 16px 4.4%;
+    font-size: 0.94em;
+    opacity: var(--words);
+    translate: calc((1 - var(--words)) * 40px);
+  }
+
+  .j-hint-pixels {
+    bottom: clamp(10px, 2.2vh, 24px);
+    display: block;
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+
+  .j-track[data-live] .j-hint-pixels {
+    opacity: 1;
+  }
+
+  .j-entry-line {
+    grid-template-areas: "text" "note";
+  }
+
+  .j-raw,
+  .j-clean {
+    --turn: clamp(0%, (var(--q, 0) - 0.22) * 900%, 100%);
+    grid-area: text;
+  }
+
+  .j-entry-line small {
+    grid-area: note;
+  }
+
+  .j-raw {
+    clip-path: inset(0 0 0 var(--turn));
+  }
+
+  .j-clean {
+    clip-path: inset(0 calc(100% - var(--turn)) 0 0);
+  }
+
+  .j-route {
+    z-index: 3;
+    opacity: calc(1 - clamp(0, (var(--q, 0) - 0.36) * 14, 1));
+  }
+
+  .j-route path {
+    stroke-dashoffset: calc(1 - clamp(0, (var(--q, 0) - 0.13) / 0.2, 1));
+  }
+
+  .j-route circle {
+    opacity: clamp(0, (var(--q, 0) - 0.24) * 20, 1);
+  }
+
+  .j-fog {
+    --clear: calc(clamp(0, (var(--q, 0) - 0.14) / 0.2, 1) * 130%);
+    z-index: 3;
+    mask-image: radial-gradient(
+      circle at 78% 62%,
+      transparent calc(var(--clear) - 26%),
+      #000 var(--clear)
+    );
+    pointer-events: none;
+  }
+
+  .j-source {
+    z-index: 3;
+    opacity: calc(0.9 - clamp(0, (var(--q, 0) - 0.38) * 12, 1) * 0.9);
+    pointer-events: none;
+    translate: calc(62vw - var(--q, 0) * 70vw) -50%;
+  }
+
+  /* The closed blinds leave the opened part free, so the real page stays visible. */
+  .j-scene[data-state="dark"] .j-view[data-pixelated] .j-blinds {
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% 13%,
+      44% 13%,
+      44% 87%,
+      97.5% 87%,
+      97.5% 13%,
+      100% 13%,
+      100% 100%,
+      0 100%
+    );
+  }
+
+  /* 08:12: first the shops on the ground floor, then the whole front */
+  .j-facade {
+    --back: clamp(0, (var(--p, 0) - 0.52) / 0.1, 1);
+    --pan: 53%;
+    scale: calc(2.1 - var(--back) * 1.1);
+    transform-origin: 50% 100%;
+    transition: translate 1.2s var(--swift);
+    translate: calc(var(--pan) * (1 - var(--back))) 0;
+  }
+
+  /* The camera stops at the shop that belongs to the text; the text makes room for it. */
+  .j-facade:has(.j-shop:nth-of-type(2).on) {
+    --pan: 28%;
+  }
+
+  .j-facade:has(.j-shop:nth-of-type(3).on) {
+    --pan: -28%;
+  }
+
+  .j-facade:has(.j-shop:nth-of-type(4).on) {
+    --pan: -54%;
+  }
+
+  .j-stage:has(.j-shop:nth-of-type(3).on) .j-practice {
+    translate: calc(-100vw + 100% + 2 * var(--edge)) 0;
+  }
+
+  .j-facade .j-plate::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(16 24 42 / 0.5);
+    mix-blend-mode: multiply;
+    pointer-events: none;
+  }
+
+  .j-skills {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+  }
+
+  .j-shop {
+    z-index: 2;
+  }
+
+  .j-skills li {
+    opacity: clamp(0, (var(--p, 0) - var(--at)) * 70, 1);
+    transition:
+      background 0.4s,
+      color 0.4s;
+  }
+
+  .j-practice {
+    right: var(--edge);
+    top: clamp(84px, 12vh, 120px);
+    width: min(40vw, 620px);
+    padding: 26px 28px 28px;
+    background: var(--day);
+    color: var(--ink);
+    opacity: calc(1 - clamp(0, (var(--p, 0) - 0.51) * 40, 1));
+    transition: translate 1.1s var(--swift);
+  }
+
+  .j-practice ol {
+    margin: 16px 0;
+  }
+
+  .j-practice li {
+    grid-area: 1 / 1;
+    align-content: start;
+    padding: 0;
+    background: none;
+  }
+
+  .j-lit {
+    left: calc(var(--edge) + 14vw);
+    right: var(--edge);
+    bottom: clamp(14px, 2.6vh, 28px);
+    margin: 0;
+    padding: 14px 22px;
+  }
+
+  /* 08:38: the view sinks while the lift goes up */
+  .j-outlook {
+    inset: auto 0 0;
+    height: max(400vw, 420vh);
+    translate: 0 calc(var(--p, 0) * (100% - 100vh));
+  }
+
+  .j-cabin {
+    z-index: 2;
+    display: block;
+    pointer-events: none;
+    scale: 1.04;
+  }
+
+  #aufzug .j-top {
+    z-index: 5;
+    right: auto;
+    width: min(30vw, 460px);
+    margin: clamp(92px, 14vh, 140px) 0 0 calc(var(--edge) + 4.4vw);
+    padding: 22px 24px 24px;
+    background: rgb(246 241 232 / 0.94);
+  }
+
+  #aufzug .j-top h2 {
+    font-size: clamp(25px, 2.3vw, 42px);
+  }
+
+  .j-floors {
+    position: absolute;
+    inset: 0;
+    display: block;
+    padding: 0;
+    pointer-events: none;
+  }
+
+  .j-floors li {
+    --u: calc(var(--q, 0) * 2 - 1);
+    position: absolute;
+    right: calc(var(--edge) + 11vw);
+    top: 50%;
+    width: min(34vw, 500px);
+    translate: 0 calc(-50% + var(--u) * var(--u) * var(--u) * 92vh);
+    opacity: 0;
+  }
+
+  .j-floors li[data-active] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .j-buttons {
+    position: absolute;
+    z-index: 6;
+    right: var(--edge);
+    top: 50%;
+    display: grid;
+    gap: 7px;
+    translate: 0 -50%;
+  }
+
+  .j-buttons a {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: linear-gradient(#fdfcfa, #d9d4cb);
+    box-shadow: 0 2px 5px rgb(0 0 0 / 0.35);
+    font-weight: 650;
+    text-decoration: none;
+  }
+
+  .j-buttons a:hover {
+    background: var(--lamp);
+  }
+
+  /* 08:52 */
+  #tuer .j-zoom {
+    --through: clamp(0, (var(--p, 0) - 0.8) / 0.2, 1);
+    scale: calc(1 + var(--p, 0) * 0.06 + var(--through) * var(--through) * 1.9);
+    transform-origin: 66% 52%;
+  }
+
+  /* The door stands right of the middle, the words have the wall on the left. */
+  #tuer .j-plate {
+    left: 0;
+    width: max(132vw, 178vh);
+    translate: 0 -50%;
+  }
+
+  .j-pane canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .j-profile {
+    left: var(--edge);
+    width: min(33vw, 600px);
+    padding: 0;
+    font-size: 0.94em;
+    line-height: 1.42;
+  }
+
+  .j-left {
+    bottom: 46%;
+  }
+
+  .j-right {
+    top: 57%;
+  }
+
+  .j-profile dl {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 24px;
+  }
+
+  .j-profile ul {
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 24px;
+  }
+
+  /* 09:00 */
+  #tisch .j-zoom {
+    scale: calc(1.5 - var(--in, 0) * 0.34 - var(--p, 0) * 0.14);
+    transform-origin: 50% 66%;
+  }
+
+  #tisch .j-stage::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    background: linear-gradient(
+      0deg,
+      rgb(246 241 232 / 0.92),
+      rgb(246 241 232 / 0.55) 34%,
+      transparent 60%
+    );
+    pointer-events: none;
+  }
+
+  .j-table {
+    right: 0;
+    bottom: 58px;
+    width: min(50vw, 780px);
+    max-width: none;
+    margin: 0;
+    padding: 0 var(--edge) 0 0;
+    opacity: clamp(0, (var(--p, 0) - 0.4) * 5, 1);
+  }
+
+  .j-foot {
+    right: 0;
+    bottom: 6px;
+    padding: 0 var(--edge) 0 0;
+    opacity: clamp(0, (var(--p, 0) - 0.5) * 5, 1);
+  }
+}
+
+/* Phones: pictures above, words below. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (max-width: 799px) {
+  .j-dial {
+    top: 62px;
+    bottom: auto;
+    transform-origin: 0 0;
+  }
+
+  .journey[data-dial="small"] .j-dial {
+    transform: scale(0.36);
+  }
+
+  .journey[data-station="strasse"] .j-dial {
+    transform: scale(0.36);
+  }
+
+  .j-hero {
+    padding-top: calc(62px + 31vw);
+  }
+
+  .j-hero h1 {
+    font-size: 11.6vw;
+  }
+
+  .j-hint {
+    left: var(--edge);
+    right: var(--edge);
+  }
+
+  :is(#halle, #tor) .j-stage::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    background:
+      linear-gradient(0deg, rgb(6 10 16 / 0.9), transparent 46%),
+      linear-gradient(180deg, rgb(6 10 16 / 0.6), transparent 40%);
+    pointer-events: none;
+  }
+
+  .j-top {
+    padding-top: 112px;
+  }
+
+  .j-top h2 {
+    font-size: 7.6vw;
+  }
+
+  .j-top p {
+    font-size: 15.5px;
+  }
+
+  /* Two by two: --column and --row are -0.5 or 0.5. */
+  .j-tyre li {
+    --line: round(down, var(--i) / 2, 1);
+    --column: calc(var(--i) - 2 * var(--line) - 0.5);
+    --row: calc(var(--line) - 0.5);
+    --tall: 20svh;
+    top: 53%;
+    width: 44vw;
+    translate: calc(-50% + var(--column) * 46vw * var(--apart))
+      calc(-50% + var(--row) * 33svh * var(--apart));
+  }
+
+  .j-tyre li > div {
+    left: 0;
+    right: 0;
+    top: calc(100% + 4px);
+  }
+
+  .j-tyre li span {
+    font-size: 12.5px;
+  }
+
+  .j-voice,
+  .j-hint-pixels {
+    display: none;
+  }
+
+  .j-lines,
+  .j-statement {
+    left: var(--edge);
+    right: var(--edge);
+    bottom: 96px;
+    width: auto;
+    padding: 0;
+  }
+
+  .j-lines p {
+    right: 0;
+  }
+
+  .j-statement {
+    bottom: 30px;
+    font-size: 20px;
+  }
+
+  :is(#presse, #tor, #strasse) .j-corner {
+    left: var(--edge);
+    right: auto;
+    bottom: 24px;
+  }
+
+  .j-posts {
+    bottom: 88px;
+  }
+
+  .j-board {
+    left: var(--edge);
+    right: var(--edge);
+    top: 54%;
+    width: auto;
+  }
+
+  .j-flaps {
+    font-size: 5cqw;
+  }
+
+  .j-flaps i {
+    max-width: none;
+    padding: 1.7cqw 0;
+  }
+
+  .j-board ol {
+    gap: 2.4cqw;
+  }
+
+  /* The window becomes a frame in the upper half. */
+  .j-ride .j-carriage {
+    position: static;
+    width: auto;
+    aspect-ratio: auto;
+    scale: none;
+    translate: none;
+  }
+
+  .j-ride .j-train {
+    display: none;
+  }
+
+  .j-window {
+    inset: 0;
+    background: none;
+  }
+
+  .j-passing,
+  .j-view {
+    inset: 106px 10px auto;
+    height: 40svh;
+    overflow: hidden;
+  }
+
+  .j-view {
+    translate: none;
+  }
+
+  .j-view > :is(img, canvas, svg, span, div) {
+    translate: calc((1 - var(--come)) * 102% - var(--go) * 102%);
+  }
+
+  .j-scene::before {
+    content: none;
+  }
+
+  .j-ride .j-stage::after {
+    content: "";
+    position: absolute;
+    z-index: 6;
+    inset: 98px 2px auto;
+    height: calc(40svh + 16px);
+    border: 9px solid #232a33;
+    border-radius: 26px;
+    box-shadow:
+      inset 0 0 0 2px #0a0d12,
+      0 0 0 1px #3a434f;
+    pointer-events: none;
+  }
+
+  .j-panel {
+    position: absolute;
+    inset: calc(40svh + 124px) 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    width: auto;
+    height: auto;
+    padding: 0 var(--edge) 14px;
+    font-size: 15px;
+  }
+
+  .j-panel h2 {
+    font-size: 25px;
+  }
+
+  .j-panel .j-liquid {
+    min-height: 44px;
+    padding: 0 18px;
+    font-size: 15px;
+  }
+
+  .j-credit {
+    right: 18px;
+    top: calc(40svh + 84px);
+    bottom: auto;
+    font-size: 10px;
+  }
+
+  .j-source {
+    translate: calc(70vw - var(--q, 0) * 170vw) -50%;
+  }
+
+  /* The shop of the current text stands above its card; later the windows become a list. */
+  .j-facade {
+    scale: 1;
+    translate: 0 0;
+  }
+
+  .j-facade .j-plate {
+    left: 26vw;
+    bottom: calc(395px * (1 - var(--back)));
+    width: calc(250vw - var(--back) * 20vw);
+    transition: left 1s var(--swift);
+    translate: none;
+  }
+
+  .j-facade:has(.j-shop:nth-of-type(2).on) .j-plate {
+    left: -14vw;
+  }
+
+  .j-facade:has(.j-shop:nth-of-type(3).on) .j-plate {
+    left: -136vw;
+  }
+
+  .j-facade:has(.j-shop:nth-of-type(4).on) .j-plate {
+    left: -150vw;
+  }
+
+  .j-skills {
+    position: fixed;
+    inset: 112px 12px auto;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+
+  .j-skills li {
+    min-height: 4.6svh;
+    padding: 1px 2px;
+    font-size: 10.5px;
+  }
+
+  .j-facade .j-plate::after {
+    background: rgb(16 24 42 / 0.75);
+  }
+
+  .j-practice {
+    left: 12px;
+    right: 12px;
+    top: auto;
+    bottom: 12px;
+    width: auto;
+    padding: 18px 18px 20px;
+    font-size: 15px;
+  }
+
+  .j-practice ol {
+    margin: 10px 0 12px;
+  }
+
+  .j-practice h2 {
+    font-size: 23px;
+  }
+
+  .j-lit {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    padding: 14px 16px;
+  }
+
+  .j-lit h2 {
+    font-size: 20px;
+  }
+
+  .j-layers button {
+    padding: 0 13px;
+    font-size: 14px;
+  }
+
+  #aufzug .j-top {
+    width: auto;
+    margin: 104px 12px 0;
+    padding: 16px 18px;
+    background: var(--day);
+    opacity: calc(1 - clamp(0, (var(--p, 0) - 0.16) * 14, 1));
+  }
+
+  #aufzug .j-top h2 {
+    font-size: 22px;
+  }
+
+  .j-floors li {
+    left: 12px;
+    right: 12px;
+    top: 62%;
+    width: auto;
+    max-width: none;
+    padding: 18px 20px 20px;
+  }
+
+  .j-buttons {
+    left: 12px;
+    right: 12px;
+    top: auto;
+    bottom: 14px;
+    grid-template-columns: repeat(9, 1fr);
+    gap: 4px;
+    translate: none;
+  }
+
+  .j-buttons a {
+    width: 100%;
+    max-width: 40px;
+    height: auto;
+    aspect-ratio: 1;
+    justify-self: center;
+  }
+
+  #tuer .j-plate {
+    left: 50%;
+    top: 32%;
+    width: max(100vw, 177.78vh);
+    translate: -50% -50%;
+  }
+
+  #tuer .j-zoom {
+    transform-origin: 50% 34%;
+  }
+
+  .j-stage:has(.j-shop:nth-of-type(3).on) .j-practice {
+    translate: none;
+  }
+
+  .j-left,
+  .j-right {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: auto;
+    padding: 18px var(--edge) 20px;
+    background: var(--day);
+    font-size: 14.5px;
+  }
+
+  .j-stage .j-profile[data-on],
+  .j-stage .j-profile[data-on].on {
+    translate: none;
+  }
+
+  .j-stage .j-left[data-on] {
+    opacity: calc(1 - clamp(0, (var(--p, 0) - 0.38) * 12, 1));
+  }
+
+  .j-stage .j-right[data-on] {
+    z-index: 5;
+    opacity: clamp(0, (var(--p, 0) - 0.4) * 12, 1);
+    pointer-events: none;
+  }
+
+  .journey .j-profile .portrait {
+    width: 84px;
+    height: 84px;
+  }
+
+  .j-table {
+    left: 0;
+    bottom: 46px;
+    width: auto;
+    padding: 0 var(--edge);
+    gap: 12px;
+  }
+
+  .j-foot {
+    left: 0;
+    justify-content: flex-start;
+    padding: 0 var(--edge);
+    gap: 2px 18px;
+    font-size: 14px;
+  }
+
+  #tisch .j-stage::after {
+    background: linear-gradient(0deg, rgb(246 241 232 / 0.97) 30%, transparent 72%);
+  }
+}
