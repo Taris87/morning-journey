@@ -59,6 +59,63 @@ export function Track({
   );
 }
 
+/**
+ * The way between two stations: a film that moves with the scrolling. It starts on the last picture
+ * of one station and ends on the first picture of the next, so it needs no words of its own.
+ */
+export function Passage({
+  film,
+  image,
+  stops,
+  length,
+  range,
+  tone = "night",
+}: {
+  /** Name of the film in public/journey. */
+  film: "press" | "platform" | "boarding" | "city" | "table";
+  /** First picture of the film. */
+  image: StaticImageData;
+  stops: [from: number, to: number];
+  length: number;
+  range: [from: number, to: number];
+  tone?: "night" | "day";
+}) {
+  return (
+    <div
+      className={`j-track j-passage j-to-${film}`}
+      aria-hidden="true"
+      data-track=""
+      data-over="0.3"
+      data-clock={stops.join(",")}
+      data-dial="big"
+      data-tone={tone}
+      style={{ "--length": length, "--over": 0.3 } as CSSProperties}
+    >
+      <div className="j-stage">
+        <div className="j-zoom">
+          <Plate image={image}>
+            <FilmCanvas film={film} range={range} />
+          </Plate>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Canvas on which the engine plays a film; `range` is the part of the track it runs in. */
+export function FilmCanvas({ film, range }: { film: string; range: [from: number, to: number] }) {
+  return (
+    <canvas
+      width={1600}
+      height={900}
+      data-film={`/journey/${film}.bin`}
+      data-phone={`/journey/${film}-phone.bin`}
+      data-range={range.join(",")}
+      aria-hidden="true"
+    />
+  );
+}
+
 /** A picture in 16:9 that covers the stage; children are placed in shares of the picture. */
 export function Plate({
   image,

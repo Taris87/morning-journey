@@ -154,6 +154,14 @@
   transform: scale(0.28);
 }
 
+/* In the lift the clock stands in front of roofs and trees. */
+@media (min-width: 800px) {
+  .journey[data-station="aufzug"] .j-dial {
+    color: var(--day);
+    text-shadow: 0 0 0.16em rgb(20 16 10 / 0.75);
+  }
+}
+
 /* Liquid buttons: body and drops melt together in one filter (src/journey/liquid.ts) */
 .j-liquid {
   --colour: var(--lamp);
@@ -466,6 +474,11 @@
 .j-track[data-tone="day"] .j-stage {
   background: var(--day);
   color: var(--ink);
+}
+
+/* The films between the stations belong to the moving version only. */
+.j-passage {
+  display: none;
 }
 
 .j-plate {
@@ -1060,7 +1073,8 @@
 }
 
 /* 08:12 The city */
-.j-track .j-stage:has(.j-facade) {
+.j-track .j-stage:has(.j-facade),
+.j-to-city .j-stage {
   background: linear-gradient(#26314b, #6d6378 34%, #17202f 70%);
 }
 

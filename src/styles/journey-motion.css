@@ -83,12 +83,6 @@
   }
 
   /* 05:11 */
-  #halle .j-zoom {
-    scale: calc(1 + clamp(0, (var(--p, 0) - 0.3) / 0.7, 1) * 1.5);
-    transform-origin: calc(50% + (0.183 - 0.5) * max(100vw, 177.78vh))
-      calc(50% + (0.6 - 0.5) * max(56.25vw, 100vh));
-  }
-
   .j-dark {
     clip-path: inset(0);
     transition: clip-path 1.2s steps(7);
@@ -186,7 +180,7 @@
   }
 
   #presse .j-zoom {
-    scale: calc(1.22 - var(--in, 0) * 0.2);
+    scale: calc(1 + clamp(0, var(--p, 0) - 0.12, 1) * 0.1);
   }
 
   #presse .j-stage::before {
@@ -263,8 +257,24 @@
     pointer-events: none;
   }
 
-  #tor .j-plate canvas:not([data-ready]) {
+  /* The phone film is a strip from the middle of the picture. */
+  .j-plate canvas[data-film] {
+    left: 50%;
+    width: auto;
+    translate: -50% 0;
+  }
+
+  .j-plate canvas[data-film]:not([data-ready]) {
     opacity: 0;
+  }
+
+  .j-passage {
+    display: block;
+  }
+
+  /* Browsers that cannot play the films fade from picture to picture instead. */
+  [data-stills] .j-passage {
+    height: 140vh;
   }
 
   .j-lines,
@@ -292,11 +302,6 @@
   }
 
   /* 06:10 */
-  #strasse .j-zoom {
-    scale: calc(1 + var(--p, 0) * 0.22);
-    transform-origin: 52% 20%;
-  }
-
   .j-posts {
     position: absolute;
     left: 0;
@@ -309,12 +314,8 @@
   }
 
   /* 06:42 */
-  #bahnsteig .j-zoom {
-    scale: calc(1.16 - var(--in, 0) * 0.1 + clamp(0, (var(--p, 0) - 0.7) / 0.3, 1) * 0.5);
-    transform-origin: 36% 58%;
-  }
-
   .j-board {
+    opacity: calc(clamp(0, (var(--p, 0) - 0.12) * 9, 1) - clamp(0, (var(--p, 0) - 0.76) * 14, 1));
     right: var(--edge);
     top: 50%;
     width: min(54vw, 860px);
@@ -348,6 +349,17 @@
     bottom: 17.2%;
     background: #0b121c;
     overflow: hidden;
+  }
+
+  /* The film ends on the frame of this window and starts from it again. */
+  .j-to-boarding .j-zoom {
+    scale: calc(1 + clamp(0, (var(--p, 0) - 0.55) / 0.3, 1) * 0.13);
+    transform-origin: 50% 52%;
+  }
+
+  .j-to-city .j-zoom {
+    scale: calc(1.13 - clamp(0, (var(--p, 0) - 0.1) / 0.3, 1) * 0.13);
+    transform-origin: 50% 52%;
   }
 
   .j-passing {
@@ -400,6 +412,14 @@
 
   .j-view > :is(img[data-front], canvas) {
     translate: calc((0.5 - var(--q, 0)) * 3%);
+  }
+
+  .j-scene[data-first] .j-view > :is(img[data-front], canvas) {
+    translate: calc(var(--q, 0) * -3%);
+  }
+
+  .j-scene[data-last] .j-view > :is(img[data-front], canvas) {
+    translate: calc((1 - var(--q, 0)) * 3%);
   }
 
   .j-view > :is(img, canvas) {
@@ -498,11 +518,12 @@
   /* 08:12: first the shops on the ground floor, then the whole front */
   .j-facade {
     --back: clamp(0, (var(--p, 0) - 0.52) / 0.1, 1);
+    --near: calc(clamp(0, (var(--p, 0) - 0.045) / 0.085, 1) - var(--back));
     --pan: 53%;
-    scale: calc(2.1 - var(--back) * 1.1);
+    scale: calc(1 + var(--near) * 1.1);
     transform-origin: 50% 100%;
     transition: translate 1.2s var(--swift);
-    translate: calc(var(--pan) * (1 - var(--back))) 0;
+    translate: calc(var(--pan) * var(--near)) 0;
   }
 
   /* The camera stops at the shop that belongs to the text; the text makes room for it. */
@@ -522,13 +543,27 @@
     translate: calc(-100vw + 100% + 2 * var(--edge)) 0;
   }
 
-  .j-facade .j-plate::after {
+  :is(.j-facade, .j-to-city) .j-plate::after {
     content: "";
     position: absolute;
     inset: 0;
     background: rgb(16 24 42 / 0.5);
     mix-blend-mode: multiply;
     pointer-events: none;
+  }
+
+  /* The film fills the window and settles on the whole front with the sky above it. */
+  .j-to-city .j-plate {
+    --end: clamp(0, (var(--p, 0) - 0.5) / 0.36, 1);
+    --cover: max(100vw, 177.78vh);
+    top: auto;
+    bottom: calc((100vh - var(--cover) * 0.5625) / 2 * (1 - var(--end)));
+    width: calc(var(--cover) - (var(--cover) - min(100vw, 177.78vh)) * var(--end));
+    translate: -50% 0;
+  }
+
+  .j-to-city .j-plate::after {
+    opacity: clamp(0, (var(--p, 0) - 0.55) / 0.3, 1);
   }
 
   .j-skills {
@@ -555,7 +590,7 @@
     padding: 26px 28px 28px;
     background: var(--day);
     color: var(--ink);
-    opacity: calc(1 - clamp(0, (var(--p, 0) - 0.51) * 40, 1));
+    opacity: calc(clamp(0, (var(--p, 0) - 0.1) * 30, 1) - clamp(0, (var(--p, 0) - 0.51) * 40, 1));
     transition: translate 1.1s var(--swift);
   }
 
@@ -655,10 +690,8 @@
   }
 
   /* 08:52 */
-  #tuer .j-zoom {
-    --through: clamp(0, (var(--p, 0) - 0.8) / 0.2, 1);
-    scale: calc(1 + var(--p, 0) * 0.06 + var(--through) * var(--through) * 1.9);
-    transform-origin: 66% 52%;
+  #tuer .j-pane {
+    opacity: calc(1 - clamp(0, (var(--p, 0) - 0.76) * 8, 1));
   }
 
   /* The door stands right of the middle, the words have the wall on the left. */
@@ -666,6 +699,15 @@
     left: 0;
     width: max(132vw, 178vh);
     translate: 0 -50%;
+  }
+
+  /* The film starts where the door stands and moves to the middle on the way through. */
+  .j-to-table .j-plate {
+    --aside: calc(1 - clamp(0, (var(--p, 0) - 0.1) / 0.45, 1));
+    --cover: max(100vw, 177.78vh);
+    --wide: max(132vw, 178vh);
+    left: calc(50vw + (var(--wide) / 2 - 50vw) * var(--aside));
+    width: calc(var(--cover) + (var(--wide) - var(--cover)) * var(--aside));
   }
 
   .j-pane canvas {
@@ -703,7 +745,7 @@
 
   /* 09:00 */
   #tisch .j-zoom {
-    scale: calc(1.5 - var(--in, 0) * 0.34 - var(--p, 0) * 0.14);
+    scale: calc(1 + clamp(0, var(--p, 0) - 0.2, 1) * 0.05);
     transform-origin: 50% 66%;
   }
 
@@ -873,6 +915,8 @@
     aspect-ratio: auto;
     scale: none;
     translate: none;
+    /* Otherwise it would hold the window, which belongs to the whole stage here. */
+    will-change: auto;
   }
 
   .j-ride .j-train {
@@ -1074,8 +1118,17 @@
     translate: -50% -50%;
   }
 
-  #tuer .j-zoom {
-    transform-origin: 50% 34%;
+  .j-to-city .j-plate {
+    top: 50%;
+    bottom: auto;
+    width: var(--cover);
+    translate: -50% -50%;
+  }
+
+  .j-to-table .j-plate {
+    left: 50%;
+    top: calc(50% - var(--aside) * 18%);
+    width: var(--cover);
   }
 
   .j-stage:has(.j-shop:nth-of-type(3).on) .j-practice {

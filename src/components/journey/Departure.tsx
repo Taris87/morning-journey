@@ -5,6 +5,7 @@ import hallDark from "@/assets/journey/hall-dark.jpg";
 import platform from "@/assets/journey/platform.jpg";
 import press from "@/assets/journey/press.jpg";
 import road from "@/assets/journey/road.jpg";
+import roadLow from "@/assets/journey/road-low.jpg";
 import bead from "@/assets/journey/tyre-bead.webp";
 import belt from "@/assets/journey/tyre-belt.webp";
 import carcass from "@/assets/journey/tyre-carcass.webp";
@@ -15,7 +16,7 @@ import { clockText } from "@/journey/math";
 import { statementWords } from "@/lib/statement";
 import { RichText } from "../RichText";
 import { Sheet } from "./Sheet";
-import { Plate, Track } from "./Stage";
+import { FilmCanvas, Passage, Plate, Track } from "./Stage";
 
 const LAYERS = [bead, carcass, belt, tread];
 
@@ -42,8 +43,8 @@ export function Departure({ t, j }: { t: Dictionary; j: JourneyText }) {
     <>
       <Track
         id="halle"
-        until="presse"
-        length={230}
+        stops={[TIMES.halle, TIMES.presse - 5]}
+        length={200}
         over={0}
         rest={0}
         label={j.stations.halle}
@@ -69,11 +70,19 @@ export function Departure({ t, j }: { t: Dictionary; j: JourneyText }) {
         <p className="j-hint j-hint-lit">{j.hall.scroll}</p>
       </Track>
 
+      <Passage
+        film="press"
+        image={hall}
+        stops={[TIMES.presse - 5, TIMES.presse]}
+        length={380}
+        range={[0.1, 0.86]}
+      />
+
       <Track
         id="presse"
         until="tor"
         length={400}
-        over={0.5}
+        over={0.35}
         rest={0.62}
         dial="small"
         label={j.stations.presse}
@@ -116,14 +125,7 @@ export function Departure({ t, j }: { t: Dictionary; j: JourneyText }) {
 
       <Track id="tor" until="strasse" length={620} over={0.6} rest={0.3} label={j.stations.tor}>
         <Plate image={hall}>
-          <canvas
-            width={1600}
-            height={900}
-            data-film="/journey/gate.bin"
-            data-phone="/journey/gate-phone.bin"
-            data-range="0.06,0.97"
-            aria-hidden="true"
-          />
+          <FilmCanvas film="gate" range={[0.1, 0.92]} />
         </Plate>
         <div className="j-lines">
           {j.gate.lines.map((line, index) => (
@@ -154,14 +156,16 @@ export function Departure({ t, j }: { t: Dictionary; j: JourneyText }) {
 
       <Track
         id="strasse"
-        until="bahnsteig"
+        stops={[TIMES.strasse, TIMES.bahnsteig - 10]}
         length={640}
         over={0.4}
         rest={0.34}
         label={j.stations.strasse}
       >
         <div className="j-zoom">
-          <Plate image={road} />
+          <Plate image={road}>
+            <FilmCanvas film="road" range={[0.07, 0.94]} />
+          </Plate>
         </div>
         <canvas
           className="j-points"
@@ -204,12 +208,20 @@ export function Departure({ t, j }: { t: Dictionary; j: JourneyText }) {
         </div>
       </Track>
 
+      <Passage
+        film="platform"
+        image={roadLow}
+        stops={[TIMES.bahnsteig - 10, TIMES.bahnsteig]}
+        length={360}
+        range={[0.1, 0.87]}
+      />
+
       <Track
         id="bahnsteig"
-        until="live-ticker"
-        length={290}
-        over={0.6}
-        rest={0.6}
+        stops={[TIMES.bahnsteig, TIMES["live-ticker"] - 8]}
+        length={300}
+        over={0.3}
+        rest={0.5}
         dial="small"
         label={j.stations.bahnsteig}
       >
@@ -245,6 +257,14 @@ export function Departure({ t, j }: { t: Dictionary; j: JourneyText }) {
           <p>{j.board.hint}</p>
         </div>
       </Track>
+
+      <Passage
+        film="boarding"
+        image={platform}
+        stops={[TIMES["live-ticker"] - 8, TIMES["live-ticker"]]}
+        length={440}
+        range={[0.08, 0.9]}
+      />
     </>
   );
 }

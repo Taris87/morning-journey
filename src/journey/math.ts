@@ -4,6 +4,24 @@ export const ease = (t: number) => t * t * (3 - 2 * t);
 export const span = (value: number, from: number, to: number) =>
   ease(clamp((value - from) / (to - from)));
 
+/**
+ * One step of a soft chase: position and speed after `dt` seconds. It starts and ends gently and
+ * never overshoots a target that stands still.
+ */
+export function follow(
+  position: number,
+  target: number,
+  speed: number,
+  lag: number,
+  dt: number,
+): [position: number, speed: number] {
+  const pull = 2 / lag;
+  const fade = Math.exp(-pull * dt);
+  const away = position - target;
+  const push = (speed + pull * away) * dt;
+  return [target + (away + push) * fade, (speed - pull * push) * fade];
+}
+
 /** Minutes at progress `p`, with the stops spread evenly over the way. */
 export function minutesAt(stops: readonly number[], p: number): number {
   if (stops.length < 2) return stops[0] ?? 0;

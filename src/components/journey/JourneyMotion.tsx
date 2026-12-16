@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { startEngine } from "@/journey/engine";
 import { startFlaps } from "@/journey/flaps";
 import { startGlass } from "@/journey/glass";
+import { startGlide } from "@/journey/glide";
 import { startLights } from "@/journey/lights";
 import { startLiquid } from "@/journey/liquid";
 import { startPixels } from "@/journey/pixels";
@@ -26,6 +27,7 @@ export function JourneyMotion() {
       }
       for (const effect of [startPixels, startPoints, startFlaps, startGlass, startLiquid])
         effect(root, abort.signal);
+      startGlide(abort.signal);
       const stopEngine = startEngine(root);
       root.dataset.motion = "";
       stop = () => {

@@ -93,6 +93,77 @@ test.describe("journey", () => {
     ).toBeVisible();
   });
 
+  test("a click of the mouse wheel becomes a soft move", async ({ page }) => {
+    await open(page, "#presse");
+    await page.mouse.move(600, 400);
+    await page.evaluate(() => {
+      const places = [scrollY];
+      const look = () => {
+        places.push(scrollY);
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+      Object.assign(window, { places });
+    });
+    await page.mouse.wheel(0, 100);
+    const read = () => page.evaluate(() => (window as unknown as { places: number[] }).places);
+    await expect.poll(async () => (await read()).at(-1)! - (await read())[0]!).toBeGreaterThan(70);
+    const places = await read();
+    const steps = places.slice(1).map((place, index) => place - places[index]!);
+    expect(Math.max(...steps)).toBeLessThan(30);
+    expect(steps.filter((step) => step > 0).length).toBeGreaterThan(8);
+
+    // A link takes over at once, the wheel does not pull the page back.
+    await page.mouse.wheel(0, 400);
+    await page.evaluate(() => (location.hash = "#tisch"));
+    await expect(root(page)).toHaveAttribute("data-station", "tisch");
+  });
+
+  test("a film leads from one station to the next and back", async ({ page }) => {
+    await open(page);
+    const film = page.locator(".j-to-boarding canvas");
+    /** Brightness on the left half, where the train comes in. */
+    const light = () =>
+      film.evaluate((canvas: HTMLCanvasElement) => {
+        const { data } = canvas.getContext("2d")!.getImageData(100, 100, 300, 300);
+        return data.reduce((sum, value, index) => (index % 4 === 3 ? sum : sum + value), 0);
+      });
+    const goTo = (share: number) =>
+      page.evaluate((at) => {
+        const track = document.querySelector<HTMLElement>(".j-to-boarding")!;
+        const top = track.getBoundingClientRect().top + scrollY;
+        scrollTo({ top: top + (track.offsetHeight - innerHeight) * at, behavior: "instant" });
+      }, share);
+    await goTo(0.1);
+    await expect(film).toHaveAttribute("data-ready", "");
+    const platform = await light();
+    await goTo(0.35);
+    await expect.poll(async () => (await light()) / platform).toBeLessThan(0.6);
+    await goTo(0.1);
+    await expect.poll(async () => (await light()) / platform).toBeGreaterThan(0.95);
+  });
+
+  test("without a decoder the journey fades from picture to picture", async ({ page }) => {
+    await page.addInitScript(() => Reflect.deleteProperty(window, "VideoDecoder"));
+    const films: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().endsWith(".bin")) films.push(request.url());
+    });
+    await open(page, "#bahnsteig");
+    await expect(root(page)).toHaveAttribute("data-stills", "");
+    await expect.poll(() => visible(page, ".j-board")).toBeGreaterThan(0.9);
+    expect(films).toEqual([]);
+  });
+
+  test("on a phone the window and the words of a project share the screen", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, "#casecobra");
+    await expect(page.locator("#casecobra-title")).toBeInViewport();
+    await expect(page.locator("#casecobra").getByRole("link", { name: "Demo" })).toBeInViewport();
+    const view = (await page.locator("#casecobra .j-view").boundingBox())!;
+    expect(view.height).toBeGreaterThan(300);
+  });
+
   test("the colour of a button reaches for the pointer", async ({ page }) => {
     await open(page, "#tisch");
     const button = page.getByRole("link", { name: "Gespräch vereinbaren" });

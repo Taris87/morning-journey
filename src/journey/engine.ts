@@ -1,4 +1,4 @@
-import { Film } from "./film";
+import { Film, canPlay } from "./film";
 import { clamp, clockText, minutesAt } from "./math";
 import { sendProgress } from "./progress";
 
@@ -61,8 +61,11 @@ export function startEngine(root: HTMLElement): () => void {
   const links = [...root.querySelectorAll<HTMLAnchorElement>("[data-timetable] a")];
   let frame = 0;
   let last = 0;
+  let resting = true;
   let shown: number | null = null;
   let station = "";
+  /** Films wait until the page itself has loaded. */
+  let films = false;
 
   const tick = () => {
     if (!frame) frame = requestAnimationFrame(update);
@@ -70,7 +73,9 @@ export function startEngine(root: HTMLElement): () => void {
 
   function update(now: number) {
     frame = 0;
-    const dt = Math.min(64, now - last || 16);
+    // After a rest the first step is one frame long, otherwise the picture would start with a jump.
+    const dt = resting ? 16 : Math.min(64, now - last);
+    resting = true;
     last = now;
     const vh = innerHeight;
     let moving = false;
@@ -106,10 +111,15 @@ export function startEngine(root: HTMLElement): () => void {
         }
         sendProgress(track.el, track.p);
       }
-      if (near)
+      if (films)
         for (const film of track.films) {
-          void film.start();
-          film.paint(track.p);
+          if (near) {
+            void film.start();
+            film.paint(track.p);
+          } else {
+            film.release();
+            if (box.top > 0 && box.top < vh * 5) film.preload();
+          }
         }
       track.fresh = false;
       if (box.top <= 1 && (entered > 0.5 || !track.over)) {
@@ -117,7 +127,7 @@ export function startEngine(root: HTMLElement): () => void {
         root.dataset.dial = track.el.dataset.dial ?? "big";
         root.dataset.tone = track.el.dataset.tone ?? "night";
         const active = track.scenes.find(({ range }) => track.p >= range[0] && track.p < range[1]);
-        here = (active?.el.dataset.project && active.el.id) || track.el.id;
+        here = (active?.el.dataset.project && active.el.id) || track.el.id || here;
       }
     }
     // A station that is fully covered by the next one is not painted any more.
@@ -143,7 +153,10 @@ export function startEngine(root: HTMLElement): () => void {
         if (link.hash === `#${here}`) link.setAttribute("aria-current", "location");
         else link.removeAttribute("aria-current");
     }
-    if (moving) tick();
+    if (moving) {
+      resting = false;
+      tick();
+    }
   }
 
   /** Scroll position at which a station or a scene shows its content. */
@@ -193,7 +206,8 @@ export function startEngine(root: HTMLElement): () => void {
     },
     { signal },
   );
-  addEventListener("popstate", () => goTo(location.hash.slice(1), false), { signal });
+  // Comes after the jump of the browser itself, also for the back button.
+  addEventListener("hashchange", () => goTo(location.hash.slice(1), false), { signal });
   // Tabbing into a station that is not on stage yet brings it there.
   root.addEventListener(
     "focusin",
@@ -213,10 +227,20 @@ export function startEngine(root: HTMLElement): () => void {
     },
     { signal },
   );
+  void canPlay().then(async (able) => {
+    // Without films the journey fades from picture to picture.
+    if (!able) return root.toggleAttribute("data-stills", true);
+    if (document.readyState !== "complete")
+      await new Promise((done) => addEventListener("load", done, { once: true, signal }));
+    if (signal.aborted) return;
+    films = true;
+    tick();
+  });
   if (location.hash) requestAnimationFrame(() => goTo(location.hash.slice(1), false));
   tick();
   return () => {
     abort.abort();
     cancelAnimationFrame(frame);
+    for (const track of tracks) for (const film of track.films) film.release();
   };
 }

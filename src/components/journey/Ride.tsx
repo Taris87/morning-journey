@@ -172,9 +172,9 @@ export function Ride({ t, j }: { t: Dictionary; j: JourneyText }) {
   return (
     <Track
       id="live-ticker"
-      stops={[...RIDE.map((id) => TIMES[id]), TIMES.stadt - 1]}
+      stops={[...RIDE.map((id) => TIMES[id]), TIMES.stadt - 4]}
       length={1560}
-      over={0.7}
+      over={0.3}
       rest={0.095}
       dial="small"
       className="j-ride"
