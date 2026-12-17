@@ -1,4 +1,5 @@
 import { clamp } from "../math";
+import { Pace } from "./pace";
 import { findDecoder } from "./projector";
 import { SCENES, type Mood } from "./scenes";
 import { Stage, type Box } from "./stage";
@@ -55,6 +56,10 @@ export class Painter {
   /** Pictures that are still painted after a movement has ended. */
   private after = 0;
   private stale = true;
+  private readonly pace = new Pace();
+  /** Whether the last picture was part of a movement that went on. */
+  private running = false;
+  private ratio = 0;
   private frames: number[] = [];
   private off: number[] = [];
   private readonly goal = { lit: 0, released: 0, dark: 0, hover: 0 };
@@ -163,9 +168,14 @@ export class Painter {
     if (!stage || !size || !stretches.length) return;
     const dt = Math.min(64, now - this.last || 16);
     if (this.placed && now - this.last < 200) this.frames.push(now - this.last);
+    if (this.running) this.pace.note(now - this.last);
     this.last = now;
-    if (stage.width !== size.width || stage.height !== size.height)
-      stage.resize(size.width, size.height, size.ratio);
+    const ratio = size.ratio * this.pace.share;
+    if (stage.width !== size.width || stage.height !== size.height || this.ratio !== ratio) {
+      stage.resize(size.width, size.height, ratio);
+      this.ratio = ratio;
+      this.stale = true;
+    }
     if (this.forms) {
       stage.setPoints(this.forms);
       this.forms = null;
@@ -178,6 +188,7 @@ export class Painter {
     if (Math.abs(this.aim - this.y) < 0.12) this.y = this.aim;
     this.placed = true;
     const moving = this.y !== this.aim || this.y !== from;
+    this.running = this.y !== this.aim && !leap;
     const gliding = this.glide(dt);
 
     if (moving || gliding || this.stale) {
