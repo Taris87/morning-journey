@@ -371,14 +371,21 @@ test.describe("journey", () => {
       await page.setViewportSize({ width, height });
       await open(page, "#aufzug");
       await expect(page.locator(".j-screen")).toHaveClass(/\bon\b/);
-      // Without the address of the documents a short note stands in the place of the button.
       const tight = await page.evaluate(() =>
         [...document.querySelectorAll<HTMLElement>(".j-levels .j-words")].flatMap((words) => {
-          const button = words.querySelector(".j-liquid") ? 0 : 28;
+          // A build without the address of the documents has a note here; visitors get the button.
+          const actions = words.querySelector(".j-actions")!;
+          if (!actions.querySelector(".j-liquid")) {
+            const button = document
+              .querySelector(".j-levels .j-liquid")!
+              .cloneNode(true) as Element;
+            button.querySelector(".j-label")!.textContent = "PDF öffnen";
+            actions.querySelector(":scope > :not(a)")!.replaceWith(button);
+          }
           const level = words.parentElement!;
           const number = level.querySelector<HTMLElement>(".j-level")!;
           const above = number.offsetTop + number.offsetHeight <= words.offsetTop;
-          const used = words.offsetHeight + button + (above ? number.offsetHeight + 14 : 0);
+          const used = words.offsetHeight + (above ? number.offsetHeight + 14 : 0);
           const lines = [...words.querySelectorAll(":scope > *")];
           const inside = lines.every(({ scrollWidth, clientWidth, className }) =>
             className ? true : scrollWidth <= clientWidth + 1,
