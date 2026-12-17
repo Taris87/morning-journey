@@ -398,6 +398,20 @@ test.describe("journey", () => {
       expect(tight).toEqual([]);
     });
 
+  test("the portrait is loaded at least as large as it is shown", async ({ browser }) => {
+    const page = await browser.newPage({ deviceScaleFactor: 1.25 });
+    await open(page, "#tuer");
+    const image = page.locator(".j-profile .portrait img");
+    await expect(image).toHaveJSProperty("complete", true);
+    const { file, shown } = await image.evaluate((img: HTMLImageElement) => ({
+      file: Number(new URL(img.currentSrc).searchParams.get("w")),
+      shown: img.getBoundingClientRect().width * devicePixelRatio,
+    }));
+    expect(shown).toBeGreaterThan(90);
+    expect(file).toBeGreaterThanOrEqual(shown);
+    await page.close();
+  });
+
   test("the Tab key reaches every project and brings it on stage", async ({ page }) => {
     test.slow();
     await open(page, "#bahnsteig");

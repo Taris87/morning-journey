@@ -17,6 +17,8 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   images: {
     formats: ["image/avif", "image/webp"],
+    // 92 is for the portrait: the usual 75 smooths away skin and hair.
+    qualities: [75, 92],
   },
   async redirects() {
     return [{ source: "/", destination: "/de", permanent: false }];

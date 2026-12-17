@@ -20,7 +20,14 @@ function over(small: DOMRect, large: DOMRect): string {
  * a little larger; a click anywhere, Esc or the close button sends it back. It is a native modal
  * dialog, so focus stays inside and returns to the portrait. With reduced motion it only appears.
  */
-export function Portrait({ t }: { t: { alt: string; open: string; close: string } }) {
+export function Portrait({
+  t,
+  size = 76,
+}: {
+  t: { alt: string; open: string; close: string };
+  /** Largest width of the small photo in CSS pixels, so that the browser loads a file that fits. */
+  size?: number;
+}) {
   const thumb = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -78,9 +85,10 @@ export function Portrait({ t }: { t: { alt: string; open: string; close: string 
         <Image
           src={portrait}
           alt={t.alt}
-          width={76}
-          height={76}
-          sizes="76px"
+          width={size}
+          height={size}
+          sizes={`${size}px`}
+          quality={92}
           loading="eager"
           fetchPriority="high"
         />
@@ -101,7 +109,9 @@ export function Portrait({ t }: { t: { alt: string; open: string; close: string 
         }}
       >
         <div className="photo-card" ref={card}>
-          {wanted ? <Image src={portrait} alt={t.alt} fill sizes={LARGE_SIZES} /> : null}
+          {wanted ? (
+            <Image src={portrait} alt={t.alt} fill sizes={LARGE_SIZES} quality={92} />
+          ) : null}
           <button className="photo-close" type="button" aria-label={t.close} title={t.close}>
             <svg
               viewBox="0 0 24 24"

@@ -251,7 +251,7 @@ export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; local
         <i className="j-flip" data-on="0.4,1" aria-hidden="true" />
         <div className="j-profile j-left" data-on="0.02,0.8">
           <div className="j-person">
-            <Portrait t={t.hero.portrait} />
+            <Portrait t={t.hero.portrait} size={120} />
             <h2>{j.door.title}</h2>
           </div>
           <p>{flow(t.profile.intro)}</p>
