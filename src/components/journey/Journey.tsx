@@ -6,6 +6,7 @@ import { otherLocale, type Locale } from "@/lib/i18n";
 import { LanguageSwitch } from "../LanguageSwitch";
 import { Arrival } from "./Arrival";
 import { Departure } from "./Departure";
+import { FilmScreen } from "./FilmScreen";
 import { JourneyMotion } from "./JourneyMotion";
 import { LiquidLink } from "./Liquid";
 import { Ride } from "./Ride";
@@ -17,7 +18,7 @@ export function Journey({ t, locale }: { t: Dictionary; locale: Locale }) {
   const other = otherLocale(locale);
   const cv = cvUrl();
   return (
-    <div className="journey" data-dial="big" data-tone="night">
+    <div className="journey" data-tone="night">
       <a className="j-skip" href="#bahnsteig">
         {t.ui.skip}
       </a>
@@ -79,6 +80,7 @@ export function Journey({ t, locale }: { t: Dictionary; locale: Locale }) {
       <p className="j-dial" aria-hidden="true" data-clock-face="">
         {clockText(TIMES.halle)}
       </p>
+      <FilmScreen />
       <main id="inhalt">
         <Departure t={t} j={j} />
         <Ride t={t} j={j} />

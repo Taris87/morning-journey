@@ -8,7 +8,7 @@ function setScene(from: Element, state: string) {
   const scene = from.closest<HTMLElement>("[data-q], [data-track]");
   if (!scene) return;
   scene.dataset.state = state;
-  scene.dispatchEvent(new Event("journeystate"));
+  scene.dispatchEvent(new Event("journeystate", { bubbles: true }));
 }
 
 /** Button with two positions, such as the approval of the agents or the blinds of the studio. */

@@ -2,7 +2,11 @@
 export function startLights(root: HTMLElement, signal: AbortSignal) {
   const hall = root.querySelector<HTMLElement>("[data-hall]");
   if (!hall) return;
-  const on = () => hall.setAttribute("data-lit", "");
+  const on = () => {
+    if (hall.dataset.state) return;
+    hall.dataset.state = "lit";
+    hall.dispatchEvent(new Event("journeystate", { bubbles: true }));
+  };
   hall.querySelector("[data-switch]")?.addEventListener("click", on, { signal });
   if (scrollY > 8) on();
   else addEventListener("scroll", () => scrollY > 8 && on(), { passive: true, signal });

@@ -77,8 +77,8 @@ describe("glide", () => {
   });
 
   it("makes small steps for single clicks and larger ones for a fast wheel", () => {
-    expect(clickGain(400)).toBeCloseTo(0.72);
-    expect(clickGain(40)).toBeGreaterThan(1.4);
-    expect(clickGain(Infinity)).toBeCloseTo(0.72);
+    expect(clickGain(400)).toBeCloseTo(0.8);
+    expect(clickGain(40)).toBeGreaterThan(1.5);
+    expect(clickGain(Infinity)).toBeCloseTo(0.8);
   });
 });

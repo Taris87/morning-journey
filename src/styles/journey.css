@@ -1,8 +1,7 @@
 /*
- * The journey: every station is a track (.j-track) with a stage (.j-stage). Without motion the
- * stations are plain full-screen sections. With motion the stages are pinned (journey-motion.css)
- * and the engine (src/journey/engine.ts) writes --p (progress of the track), --in (fade from the
- * station before) and --q (progress of a scene inside a track).
+ * The journey: every station is a track (.j-track) with a stage (.j-stage). Without motion, and in
+ * browsers that cannot play the film, the stations are plain full-screen sections with their still
+ * picture. With motion the stages are pinned (journey-motion.css) and stand in front of the film.
  */
 .journey {
   --night: #0a1018;
@@ -13,6 +12,14 @@
   --rust: #a3541f;
   --line: rgb(27 34 44 / 0.2);
   --edge: clamp(18px, 3.6vw, 64px);
+  /* The picture in 16:9 that always covers the window. */
+  --cover: max(100vw, 177.78vh);
+  /* The train window, a little closer on wide screens (see scenes.ts). */
+  --carriage: max(var(--cover), min(calc(var(--cover) * 1.13), 120vw));
+  /* The clock: its size never changes, and no words stand in its corner. */
+  --clock: clamp(38px, 3.4vw, 58px);
+  --dial: calc(var(--clock) * 3.1 + 26px);
+  --foot: calc(var(--clock) + clamp(18px, 3vh, 34px) + 14px);
   --swift: cubic-bezier(0.16, 1, 0.3, 1);
   --face: var(--font-archivo), "Segoe UI", system-ui, sans-serif;
   background: var(--night);
@@ -135,31 +142,16 @@
 .j-dial {
   position: fixed;
   z-index: 40;
-  left: calc(var(--edge) - 0.04em);
-  bottom: clamp(6px, 2vh, 22px);
-  font-size: clamp(84px, 16vw, 290px);
+  left: var(--edge);
+  bottom: clamp(14px, 2.6vh, 28px);
+  font-size: var(--clock);
   font-stretch: 125%;
   font-variant-numeric: tabular-nums;
-  font-weight: 430;
-  letter-spacing: -0.055em;
-  line-height: 0.8;
+  font-weight: 480;
+  letter-spacing: -0.045em;
+  line-height: 0.9;
   pointer-events: none;
-  transform-origin: 0 100%;
-  transition:
-    transform 0.9s var(--swift),
-    color 0.5s;
-}
-
-.journey[data-dial="small"] .j-dial {
-  transform: scale(0.28);
-}
-
-/* In the lift the clock stands in front of roofs and trees. */
-@media (min-width: 800px) {
-  .journey[data-station="aufzug"] .j-dial {
-    color: var(--day);
-    text-shadow: 0 0 0.16em rgb(20 16 10 / 0.75);
-  }
+  transition: color 0.5s;
 }
 
 /* Liquid buttons: body and drops melt together in one filter (src/journey/liquid.ts) */
@@ -490,18 +482,6 @@
   translate: -50% -50%;
 }
 
-.j-plate canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.j-zoom {
-  position: absolute;
-  inset: 0;
-}
-
 .j-copy {
   position: relative;
   z-index: 3;
@@ -566,17 +546,6 @@
 
 .j-switch {
   display: none;
-}
-
-.j-ember {
-  position: absolute;
-  left: calc(50% + (0.183 - 0.5) * max(100vw, 177.78vh));
-  top: calc(50% + (0.58 - 0.5) * max(56.25vw, 100vh));
-  width: max(16vw, 28vh);
-  aspect-ratio: 1.5;
-  translate: -50% -50%;
-  background: radial-gradient(closest-side, rgb(255 138 60 / 0.5), transparent);
-  mix-blend-mode: screen;
 }
 
 /* 05:20 The press */
@@ -688,7 +657,7 @@
   position: relative;
   z-index: 3;
   display: grid;
-  grid-template-columns: repeat(12, 1fr);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 10px;
   padding: 40px var(--edge);
 }
@@ -697,7 +666,8 @@
   position: relative;
   padding-top: 92px;
   font-size: 13px;
-  hyphens: auto;
+  hyphens: manual;
+  overflow-wrap: anywhere;
   line-height: 1.25;
 }
 
@@ -797,12 +767,16 @@
 }
 
 /* 07:02 to 08:02 The ride */
-.j-window {
-  position: relative;
+.j-window,
+.j-hint-pixels {
+  display: none;
 }
 
 .j-scene {
   position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: center;
   min-height: 92svh;
   overflow: hidden;
 }
@@ -810,81 +784,27 @@
 .j-scene::before {
   content: "";
   position: absolute;
-  z-index: 4;
+  z-index: 1;
   inset: 0;
-  background: linear-gradient(
-    90deg,
-    rgb(8 13 21 / 0.88) 14%,
-    rgb(8 13 21 / 0.62) 32%,
-    transparent 50%
-  );
+  background: linear-gradient(90deg, rgb(8 13 21 / 0.92) 24%, rgb(8 13 21 / 0.5));
   pointer-events: none;
 }
 
-.j-view,
-.j-behind {
-  position: absolute;
-  inset: 0;
-}
-
-.j-view > img {
+.j-world {
   object-fit: cover;
-  object-position: var(--focus, 50% 50%);
 }
 
-.j-view > canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  visibility: hidden;
+.j-slot {
+  position: relative;
+  z-index: 2;
+  order: 2;
+  aspect-ratio: 1.6;
+  margin-right: var(--edge);
 }
 
-.j-view[data-pixelated] > canvas {
-  visibility: visible;
-}
-
-.j-view[data-pixelated] > img[data-front] {
-  visibility: hidden;
-}
-
-.j-behind {
-  background: #0c1420;
-  overflow: hidden;
-}
-
-.j-behind .j-blur {
-  object-fit: cover;
-  filter: blur(26px) brightness(0.5) saturate(1.1);
-  scale: 1.15;
-}
-
-.j-shot {
-  position: absolute;
-  inset: 13% 2.5% 13% 44%;
-  overflow: hidden;
-}
-
-.j-shot img {
+.j-slot img {
   object-fit: cover;
   object-position: 0 0;
-}
-
-.j-scene[data-project="touren"] .j-shot img {
-  object-position: 60% 60%;
-}
-
-.j-scene[data-project="agenten"] .j-shot img {
-  object-position: 50% 40%;
-}
-
-.j-on-top {
-  opacity: 0;
-  transition: opacity 0.7s;
-}
-
-.j-scene:is([data-state="released"], [data-state="dark"]) .j-on-top {
-  opacity: 1;
 }
 
 .j-panel {
@@ -893,8 +813,6 @@
   display: grid;
   align-content: center;
   gap: 14px;
-  width: min(43%, 640px);
-  min-height: 92svh;
   padding: 24px 24px 24px var(--edge);
 }
 
@@ -913,12 +831,6 @@
 .j-tech {
   font-size: 0.92em;
   opacity: 0.88;
-}
-
-.j-train,
-.j-passing,
-.j-hint-pixels {
-  display: none;
 }
 
 .j-credit {
@@ -1043,21 +955,6 @@
   font-weight: 600;
 }
 
-.j-blinds {
-  position: absolute;
-  z-index: 3;
-  inset: 0;
-  background: repeating-linear-gradient(#171310 0 22px, #2a221b 22px 25px, #171310 25px 26px);
-  clip-path: inset(0 0 100% 0);
-  opacity: 0.93;
-  pointer-events: none;
-  transition: clip-path 0.9s var(--swift);
-}
-
-.j-scene[data-state="dark"] .j-blinds {
-  clip-path: inset(0);
-}
-
 .j-source {
   position: absolute;
   left: 0;
@@ -1073,36 +970,26 @@
 }
 
 /* 08:12 The city */
-.j-track .j-stage:has(.j-facade),
-.j-to-city .j-stage {
-  background: linear-gradient(#26314b, #6d6378 34%, #17202f 70%);
-}
-
-.j-facade {
-  position: absolute;
-  inset: 0;
-}
-
-/* The whole front stays in view, with sky above it. */
-.j-facade .j-plate {
+/* The whole front stays in view. */
+.j-stage:has(.j-front) .j-plate {
   top: auto;
   bottom: 0;
   width: min(100vw, 177.78vh);
   translate: -50% 0;
 }
 
-.j-shop {
+.j-front {
   position: absolute;
-  top: 78.6%;
-  width: 13.5%;
-  height: 16%;
-  background: radial-gradient(
-    120% 110% at 50% 12%,
-    rgb(255 214 150),
-    rgb(226 140 56 / 0.8) 55%,
-    rgb(120 60 20 / 0.5)
-  );
-  mix-blend-mode: screen;
+  left: 50%;
+  bottom: 0;
+  width: min(100vw, 177.78vh);
+  aspect-ratio: 16 / 9;
+  translate: -50% 0;
+}
+
+.j-skills {
+  position: absolute;
+  inset: 0;
 }
 
 .j-skills li {
@@ -1116,7 +1003,7 @@
   color: #24190a;
   font-size: clamp(9px, 0.78vw, 15px);
   font-weight: 620;
-  hyphens: auto;
+  hyphens: manual;
   line-height: 1.12;
   overflow-wrap: anywhere;
   text-align: center;
@@ -1204,17 +1091,7 @@
 }
 
 /* 08:38 The lift */
-.j-outlook {
-  position: absolute;
-  inset: 0;
-}
-
-.j-outlook img {
-  object-fit: cover;
-  object-position: 50% 40%;
-}
-
-.j-cabin,
+.j-display,
 .j-buttons {
   display: none;
 }
@@ -1400,7 +1277,8 @@
   }
 
   .j-dial {
-    font-size: 31vw;
+    top: 64px;
+    bottom: auto;
   }
 
   .j-tyre {
@@ -1421,7 +1299,7 @@
   }
 
   .j-posts {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 14px 10px;
     padding-top: 22px;
   }
@@ -1436,21 +1314,20 @@
     height: 44px;
   }
 
+  .j-scene {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 20px;
+    padding: 90px 0 30px;
+  }
+
+  .j-slot {
+    order: 0;
+    margin: 0 var(--edge);
+  }
+
   .j-panel {
-    width: auto;
-    padding: 52svh var(--edge) 24px;
-  }
-
-  .j-scene::before {
-    background: linear-gradient(rgb(8 13 21 / 0.1) 42%, rgb(8 13 21 / 0.96) 56%);
-  }
-
-  .j-view {
-    bottom: 46%;
-  }
-
-  .j-shot {
-    inset: 6% 4%;
+    padding: 0 var(--edge);
   }
 
   .j-defs div {
@@ -1490,12 +1367,12 @@
   }
 }
 
+/* The plain page: less motion wished, no script, or a browser that cannot play the film. */
 @media (prefers-reduced-motion: reduce), (scripting: none) {
   .j-dial,
   .j-hint,
   .j-points,
-  .j-dark,
-  .j-fog,
+  .j-film,
   .j-pane {
     display: none;
   }
@@ -1513,6 +1390,65 @@
   .j-table,
   .j-foot {
     background: rgb(246 241 232 / 0.94);
+  }
+
+  #aufzug .j-top {
+    width: fit-content;
+    min-height: 0;
+    margin: 100px var(--edge) 0;
+    padding: 24px;
+    background: var(--day);
+    color: var(--ink);
+  }
+
+  .j-floors li {
+    color: var(--ink);
+  }
+
+  @media (max-width: 799px) {
+    .j-skills {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+  }
+}
+
+.journey[data-plain] {
+  .j-dial,
+  .j-hint,
+  .j-points,
+  .j-film,
+  .j-pane {
+    display: none;
+  }
+
+  .j-top,
+  .j-hero {
+    min-height: 60svh;
+  }
+
+  .j-profile {
+    max-width: 640px;
+    background: var(--day);
+  }
+
+  .j-table,
+  .j-foot {
+    background: rgb(246 241 232 / 0.94);
+  }
+
+  #aufzug .j-top {
+    width: fit-content;
+    min-height: 0;
+    margin: 100px var(--edge) 0;
+    padding: 24px;
+    background: var(--day);
+    color: var(--ink);
+  }
+
+  .j-floors li {
+    color: var(--ink);
   }
 
   @media (max-width: 799px) {

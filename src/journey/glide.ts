@@ -1,7 +1,7 @@
 import { clamp, follow } from "./math";
 
 /** Seconds the camera takes to catch up with the wheel. */
-const LAG = 0.3;
+const LAG = 0.42;
 /** Pause in milliseconds after which a new gesture begins. */
 const PAUSE = 180;
 
@@ -9,14 +9,14 @@ const PAUSE = 180;
  * Share of a wheel click that the page travels. Single clicks make small steps, so nothing is
  * skipped; a wheel that is spun quickly gets ahead faster.
  */
-export const clickGain = (sinceLast: number) => 0.72 + clamp((170 - sinceLast) / 120) * 0.8;
+export const clickGain = (sinceLast: number) => 0.8 + clamp((170 - sinceLast) / 120) * 0.9;
 
 /**
  * A mouse wheel scrolls in jumps. Here every click only moves a target and the page follows it
  * softly, so several clicks melt into one camera move. Touchpads, touch, keys and the scroll bar
  * are smooth already and stay as they are.
  */
-export function startGlide(signal: AbortSignal) {
+export function startGlide(onMove: (y: number) => void, signal: AbortSignal) {
   let frame = 0;
   let last = 0;
   let position = 0;
@@ -37,6 +37,7 @@ export function startGlide(signal: AbortSignal) {
     if (arrived) position = target;
     scrollTo({ top: position, behavior: "instant" });
     placed = scrollY;
+    onMove(position);
     if (!arrived) frame = requestAnimationFrame(move);
   };
 

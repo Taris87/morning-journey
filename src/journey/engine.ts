@@ -1,5 +1,5 @@
-import { Film, canPlay } from "./film";
 import { clamp, clockText, minutesAt } from "./math";
+import type { Pictures, Stretch } from "./picture";
 import { sendProgress } from "./progress";
 
 type Span = readonly [from: number, to: number];
@@ -12,15 +12,14 @@ interface Scene {
 
 interface Track {
   el: HTMLElement;
-  /** Height of the fade from the station before, in viewport heights. */
-  over: number;
+  stage: HTMLElement;
+  /** Place on the page and way that the stage stays pinned, in CSS pixels. */
+  top: number;
+  way: number;
   stops: number[];
-  marks: { el: HTMLElement; range: Span }[];
+  marks: { el: HTMLElement; range: Span; on: boolean }[];
   scenes: Scene[];
-  films: Film[];
   p: number;
-  entered: number;
-  fresh: boolean;
 }
 
 const span = (value: string | undefined): Span => {
@@ -28,123 +27,173 @@ const span = (value: string | undefined): Span => {
   return [from, to];
 };
 
+/** Order in which the windows of the facade light up, and from when to when. */
+const WINDOWS = 46;
+const LIGHTS = { from: 0.585, step: 0.0048, rest: 0.9 } as const;
+
 /**
  * Drives the journey. Every station is a tall track with a pinned stage. The engine turns the
- * scroll position into `--p` (progress on the track), `--in` (fade from the station before) and
- * `--q` (progress of a scene inside a track), switches marks on and off and moves the clock.
- * The layout itself is CSS (journey.css); without motion the stations are plain sections.
+ * scroll position into the progress of each track, shows and hides the words, moves the clock and
+ * tells the painter where the film stands. Nothing here touches the layout while scrolling: places
+ * are measured once, and the words move with CSS transitions.
  */
-export function startEngine(root: HTMLElement): () => void {
-  const abort = new AbortController();
-  const { signal } = abort;
-  const tracks: Track[] = [...root.querySelectorAll<HTMLElement>("[data-track]")].map((el) => ({
-    el,
-    over: Number(el.dataset.over ?? 0),
-    stops: (el.dataset.clock ?? "").split(",").map(Number),
-    marks: [...el.querySelectorAll<HTMLElement>("[data-on]")].map((mark) => ({
-      el: mark,
-      range: span(mark.dataset.on),
-    })),
-    scenes: [...el.querySelectorAll<HTMLElement>("[data-q]")].map((scene) => ({
+export function startEngine(root: HTMLElement, pictures: Pictures, signal: AbortSignal) {
+  const film = root.querySelector<HTMLElement>("[data-film-screen]")!;
+  const tracks: Track[] = [...root.querySelectorAll<HTMLElement>("[data-track]")].map((el) => {
+    const scenes = [...el.querySelectorAll<HTMLElement>("[data-q]")].map((scene) => ({
       el: scene,
       range: span(scene.dataset.q),
       q: -1,
-    })),
-    films: [...el.querySelectorAll<HTMLCanvasElement>("canvas[data-film]")].map(
-      (canvas) => new Film(canvas),
-    ),
-    p: 0,
-    entered: -1,
-    fresh: true,
-  }));
+    }));
+    return {
+      el,
+      stage: el.querySelector<HTMLElement>(".j-stage")!,
+      top: 0,
+      way: 1,
+      stops: (el.dataset.clock ?? "").split(",").map(Number),
+      marks: [...el.querySelectorAll<HTMLElement>("[data-on], [data-in]")].map((mark) => {
+        // data-in counts within the scene around it, data-on within the whole track.
+        const [a, b] = span(mark.dataset.on ?? mark.dataset.in);
+        const scene = mark.dataset.in && scenes.find((entry) => entry.el.contains(mark));
+        const [from, to] = scene ? scene.range : [0, 1];
+        const range: Span = [from + (to - from) * a, from + (to - from) * b];
+        return { el: mark, range, on: false };
+      }),
+      scenes,
+      p: -1,
+    };
+  });
   const faces = [...root.querySelectorAll<HTMLElement>("[data-clock-face]")];
   const links = [...root.querySelectorAll<HTMLAnchorElement>("[data-timetable] a")];
+  const floor = root.querySelector<HTMLElement>("[data-floor]");
+  const skills = [...root.querySelectorAll<HTMLElement>("[data-skill]")];
   let frame = 0;
-  let last = 0;
-  let resting = true;
-  let shown: number | null = null;
+  let current = -1;
+  let face = "";
   let station = "";
-  /** Films wait until the page itself has loaded. */
-  let films = false;
+  let place = scrollY;
+  let lights = "";
 
   const tick = () => {
     if (!frame) frame = requestAnimationFrame(update);
   };
 
-  function update(now: number) {
-    frame = 0;
-    // After a rest the first step is one frame long, otherwise the picture would start with a jump.
-    const dt = resting ? 16 : Math.min(64, now - last);
-    resting = true;
-    last = now;
-    const vh = innerHeight;
-    let moving = false;
-    let minutes: number | null = null;
-    let here = station;
+  function measure() {
+    const offset = scrollY;
     for (const track of tracks) {
       const box = track.el.getBoundingClientRect();
-      const target = clamp(-box.top / Math.max(1, box.height - vh));
-      const entered = track.over ? clamp(-box.top / (track.over * vh)) : 1;
-      const step = target - track.p;
-      if (track.fresh || Math.abs(step) < 0.0003 || Math.abs(step) > 0.5) track.p = target;
-      else {
-        track.p += step * (1 - Math.exp(-dt / 90));
-        moving = true;
-      }
-      const near = box.top < vh * 1.6 && box.bottom > -vh * 0.6;
-      const changed = track.fresh || step !== 0 || entered !== track.entered;
-      track.entered = entered;
-      if (near && changed) {
-        track.el.style.setProperty("--p", track.p.toFixed(4));
-        track.el.style.setProperty("--in", entered.toFixed(4));
-        track.el.toggleAttribute("data-live", box.top <= 1 && (entered > 0.02 || !track.over));
-        for (const { el, range } of track.marks)
-          el.classList.toggle("on", track.p >= range[0] && track.p <= range[1]);
-        for (const scene of track.scenes) {
-          const [from, to] = scene.range;
-          const q = clamp((track.p - from) / (to - from));
-          if (q === scene.q) continue;
-          scene.q = q;
-          scene.el.style.setProperty("--q", q.toFixed(4));
-          scene.el.toggleAttribute("data-active", track.p >= from && (track.p < to || to === 1));
-          sendProgress(scene.el, q);
-        }
-        sendProgress(track.el, track.p);
-      }
-      if (films)
-        for (const film of track.films) {
-          if (near) {
-            void film.start();
-            film.paint(track.p);
-          } else {
-            film.release();
-            if (box.top > 0 && box.top < vh * 5) film.preload();
-          }
-        }
-      track.fresh = false;
-      if (box.top <= 1 && (entered > 0.5 || !track.over)) {
-        minutes = minutesAt(track.stops, track.p);
-        root.dataset.dial = track.el.dataset.dial ?? "big";
-        root.dataset.tone = track.el.dataset.tone ?? "night";
-        const active = track.scenes.find(({ range }) => track.p >= range[0] && track.p < range[1]);
-        here = (active?.el.dataset.project && active.el.id) || track.el.id || here;
-      }
+      track.top = box.top + offset;
+      track.way = Math.max(1, box.height - track.stage.offsetHeight);
+      track.p = -1;
     }
-    // A station that is fully covered by the next one is not painted any more.
-    tracks.forEach((track, index) => {
-      const next = tracks[index + 1];
-      const covered = next !== undefined && next.entered >= 1;
-      track.el.toggleAttribute("data-covered", covered);
-      if (covered) track.el.removeAttribute("data-live");
-      else if (track.entered > 0.02 || !track.over)
-        track.el.toggleAttribute("data-live", track.el.getBoundingClientRect().top <= 1);
+    current = -1;
+    const slots: Record<string, { x: number; y: number; width: number; height: number }> = {};
+    for (const slot of root.querySelectorAll<HTMLElement>("[data-slot]")) {
+      const box = slot.getBoundingClientRect();
+      const stage = slot.closest(".j-stage")!.getBoundingClientRect();
+      slots[slot.dataset.slot!] = {
+        x: box.left - stage.left,
+        y: box.top - stage.top,
+        width: box.width,
+        height: box.height,
+      };
+    }
+    pictures.send({ type: "slots", slots });
+    const width = film.clientWidth;
+    // Sharp enough for the film, and not more points than a small graphics chip can fill.
+    const ratio = Math.min(devicePixelRatio, 1.5, 1640 / Math.max(width, film.clientHeight));
+    pictures.send({
+      type: "size",
+      width,
+      height: film.clientHeight,
+      ratio: Math.max(ratio, 0.8),
+      stretches: tracks.map(({ el, top, way }): Stretch => ({
+        scene: el.dataset.scene || el.id,
+        top,
+        length: way,
+      })),
     });
-    if (minutes !== null) {
-      shown = shown === null ? minutes : shown + (minutes - shown) * (1 - Math.exp(-dt / 170));
-      if (Math.abs(minutes - shown) < 0.4) shown = minutes;
-      else moving = true;
-      const text = clockText(shown);
-      for (const face of faces) if (face.textContent !== text) face.textContent = text;
+    tick();
+  }
+
+  function apply(track: Track, p: number) {
+    if (p === track.p) return;
+    track.p = p;
+    for (const mark of track.marks) {
+      const on = p >= mark.range[0] && p <= mark.range[1];
+      if (on === mark.on) continue;
+      mark.on = on;
+      mark.el.classList.toggle("on", on);
+    }
+    for (const scene of track.scenes) {
+      const [from, to] = scene.range;
+      const q = clamp((p - from) / (to - from));
+      if (q === scene.q) continue;
+      scene.q = q;
+      const active = p >= from && (p < to || to >= 1);
+      scene.el.toggleAttribute("data-active", active);
+      if (scene.el.dataset.slide !== undefined) {
+        // Comes from below, rests and leaves upwards; on its way it is hardly to be seen.
+        const u = q * 2 - 1;
+        const way = innerWidth < 800 ? 44 : 78;
+        scene.el.style.transform = `translate3d(0, calc(-50% + ${(u * u * u * way).toFixed(2)}vh), 0)`;
+        scene.el.style.opacity = clamp((0.86 - Math.abs(u)) * 5).toFixed(2);
+      }
+      sendProgress(scene.el, q);
+    }
+    sendProgress(track.el, p);
+  }
+
+  function shine(track: Track) {
+    if (track.el.id !== "stadt") return;
+    const { p } = track;
+    const layer = track.el.dataset.state ?? "";
+    const all = p >= LIGHTS.rest;
+    const next = Array.from({ length: 64 }, (_, i) => {
+      if (i >= 60) return all || p >= [0.06, 0.18, 0.28, 0.38][i - 60]! ? 1 : 0;
+      if (all) return 1;
+      const on = i < WINDOWS && p >= LIGHTS.from + ((i * 17) % WINDOWS) * LIGHTS.step;
+      skills[i]?.classList.toggle("on", on);
+      return on && (!layer || skills[i]?.dataset.layers?.split(" ").includes(layer)) ? 1 : 0;
+    });
+    const text = next.join("");
+    if (text === lights) return;
+    lights = text;
+    pictures.send({ type: "mood", lights: next });
+  }
+
+  function update() {
+    frame = 0;
+    const y = Math.max(0, place);
+    pictures.send({ type: "scroll", y });
+    let index = 0;
+    while (index + 1 < tracks.length && tracks[index + 1]!.top <= y + 0.5) index += 1;
+    const track = tracks[index];
+    if (!track) return;
+    const p = clamp((y - track.top) / track.way);
+    if (index !== current) {
+      tracks.forEach((other, at) => {
+        if (at !== index) apply(other, at < index ? 1 : 0);
+        other.el.toggleAttribute("data-live", at === index);
+      });
+      current = index;
+      root.dataset.tone = track.el.dataset.tone ?? "night";
+    }
+    apply(track, p);
+    shine(track);
+    const active = track.scenes.find(({ range }) => p >= range[0] && p < range[1]);
+    const here = (active?.el.dataset.project && active.el.id) || track.el.id || station;
+    const time = clockText(minutesAt(track.stops, p));
+    if (time !== face) {
+      face = time;
+      for (const el of faces) el.textContent = time;
+    }
+    if (floor && track.el.id === "aufzug") {
+      const first = span(track.scenes[0]?.el.dataset.floorAt)[0];
+      const height = span(track.scenes[0]?.el.dataset.floorAt)[1];
+      const passed = Math.floor((p - first) / height) + 1;
+      const level = String(clamp(passed, 0, track.scenes.length) || "E");
+      if (floor.textContent !== level) floor.textContent = level;
     }
     if (here !== station) {
       station = here;
@@ -153,30 +202,24 @@ export function startEngine(root: HTMLElement): () => void {
         if (link.hash === `#${here}`) link.setAttribute("aria-current", "location");
         else link.removeAttribute("aria-current");
     }
-    if (moving) {
-      resting = false;
-      tick();
-    }
   }
 
   /** Scroll position at which a station or a scene shows its content. */
   function positionOf(target: Element): number | null {
-    const scene = target.closest<HTMLElement>("[data-q]");
     const track = tracks.find(({ el }) => el === target.closest("[data-track]"));
     if (!track) return null;
-    const top = track.el.getBoundingClientRect().top + scrollY;
-    const way = track.el.offsetHeight - innerHeight;
+    const scene = target.closest<HTMLElement>("[data-q]");
     if (scene) {
       const [from, to] = span(scene.dataset.q);
-      return top + way * (from + (to - from) * Number(scene.dataset.rest ?? 0.62));
+      return track.top + track.way * (from + (to - from) * Number(scene.dataset.rest ?? 0.5));
     }
     // Something that shows only for a while is reached in the middle of that while.
     const mark = target.closest<HTMLElement>("[data-on]");
     if (mark && track.el.contains(mark)) {
       const [from, to] = span(mark.dataset.on);
-      return top + way * ((from + Math.min(to, 1)) / 2);
+      return track.top + track.way * ((from + Math.min(to, 1)) / 2);
     }
-    return top + way * Number(track.el.dataset.rest ?? 0.4);
+    return track.top + track.way * Number(track.el.dataset.rest ?? 0.4);
   }
 
   function goTo(id: string, focus: boolean): boolean {
@@ -192,8 +235,15 @@ export function startEngine(root: HTMLElement): () => void {
     return true;
   }
 
-  addEventListener("scroll", tick, { passive: true, signal });
-  addEventListener("resize", tick, { signal });
+  addEventListener(
+    "scroll",
+    () => {
+      // The glide knows the place more exactly than the rounded scroll position.
+      if (Math.abs(place - scrollY) > 1) place = scrollY;
+      tick();
+    },
+    { passive: true, signal },
+  );
   root.addEventListener(
     "click",
     (event) => {
@@ -214,33 +264,63 @@ export function startEngine(root: HTMLElement): () => void {
     (event) => {
       const target = event.target as HTMLElement;
       if (!target.matches(":focus-visible")) return;
-      const scene = target.closest<HTMLElement>("[data-q]");
       const track = target.closest<HTMLElement>("[data-track]");
-      const mark = target.closest<HTMLElement>("[data-on]");
+      if (!track) return;
+      const scene = target.closest<HTMLElement>("[data-q]");
+      const mark = target.closest<HTMLElement>("[data-on], [data-in]");
       const shown =
-        track?.hasAttribute("data-live") &&
+        track.hasAttribute("data-live") &&
         (!scene || scene.hasAttribute("data-active")) &&
         (!mark || mark.classList.contains("on"));
-      if (!track || shown) return;
-      const top = positionOf(target);
+      const top = shown ? null : positionOf(target);
       if (top !== null) scrollTo({ top, behavior: "instant" });
     },
     { signal },
   );
-  void canPlay().then(async (able) => {
-    // Without films the journey fades from picture to picture.
-    if (!able) return root.toggleAttribute("data-stills", true);
-    if (document.readyState !== "complete")
-      await new Promise((done) => addEventListener("load", done, { once: true, signal }));
-    if (signal.aborted) return;
-    films = true;
-    tick();
-  });
-  if (location.hash) requestAnimationFrame(() => goTo(location.hash.slice(1), false));
-  tick();
-  return () => {
-    abort.abort();
+
+  // Switches on the page that change the picture.
+  root.addEventListener(
+    "journeystate",
+    (event) => {
+      const scene = event.target as HTMLElement;
+      const on = scene.dataset.state ? 1 : 0;
+      if (scene.hasAttribute("data-hall")) pictures.send({ type: "mood", lit: on });
+      if (scene.dataset.project === "agenten") pictures.send({ type: "mood", released: on });
+      if (scene.dataset.project === "vital") pictures.send({ type: "mood", dark: on });
+      tick();
+    },
+    { signal },
+  );
+  const window_ = root.querySelector<HTMLElement>("[data-window]");
+  const ride = window_?.closest<HTMLElement>("[data-track]");
+  const point = (event: PointerEvent, over: boolean) =>
+    pictures.send({ type: "pointer", x: event.clientX, y: event.clientY, over });
+  ride?.addEventListener(
+    "pointermove",
+    (event) => {
+      const box = window_!.getBoundingClientRect();
+      const { clientX: x, clientY: y } = event;
+      point(event, x > box.left && x < box.right && y > box.top && y < box.bottom);
+    },
+    { passive: true, signal },
+  );
+  for (const end of ["pointerleave", "pointercancel"] as const)
+    ride?.addEventListener(end, (event) => point(event, false), { signal });
+
+  const observer = new ResizeObserver(measure);
+  observer.observe(film);
+  observer.observe(root);
+  signal.addEventListener("abort", () => {
+    observer.disconnect();
     cancelAnimationFrame(frame);
-    for (const track of tracks) for (const film of track.films) film.release();
+  });
+  measure();
+  if (location.hash) requestAnimationFrame(() => goTo(location.hash.slice(1), false));
+  return {
+    /** Takes the exact place of the soft scrolling. */
+    moved(y: number) {
+      place = y;
+      tick();
+    },
   };
 }

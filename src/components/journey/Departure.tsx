@@ -2,10 +2,9 @@ import Image from "next/image";
 import type { CSSProperties } from "react";
 import hall from "@/assets/journey/hall.jpg";
 import hallDark from "@/assets/journey/hall-dark.jpg";
-import platform from "@/assets/journey/platform.jpg";
+import board from "@/assets/journey/board.jpg";
 import press from "@/assets/journey/press.jpg";
 import road from "@/assets/journey/road.jpg";
-import roadLow from "@/assets/journey/road-low.jpg";
 import bead from "@/assets/journey/tyre-bead.webp";
 import belt from "@/assets/journey/tyre-belt.webp";
 import carcass from "@/assets/journey/tyre-carcass.webp";
@@ -13,10 +12,11 @@ import tread from "@/assets/journey/tyre-tread.webp";
 import { RIDE, TIMES, type JourneyText } from "@/content/journey";
 import type { CareerItem, Dictionary } from "@/content/types";
 import { clockText } from "@/journey/math";
+import { soften } from "@/lib/soften";
 import { statementWords } from "@/lib/statement";
 import { RichText } from "../RichText";
 import { Sheet } from "./Sheet";
-import { FilmCanvas, Passage, Plate, Track } from "./Stage";
+import { Passage, Plate, Track } from "./Stage";
 
 const LAYERS = [bead, carcass, belt, tread];
 
@@ -44,20 +44,14 @@ export function Departure({ t, j }: { t: Dictionary; j: JourneyText }) {
       <Track
         id="halle"
         stops={[TIMES.halle, TIMES.presse - 5]}
-        length={200}
-        over={0}
+        length={190}
         rest={0}
         label={j.stations.halle}
         data-hall=""
       >
-        <div className="j-zoom">
-          <Plate image={hall} eager />
-          <Plate image={hallDark} eager className="j-dark" />
-          <span className="j-ember" aria-hidden="true" />
-          <span className="j-haze" aria-hidden="true" />
-        </div>
+        <Plate image={hallDark} eager />
         <button type="button" className="j-switch" data-switch="" aria-label={j.hall.switch} />
-        <div className="j-copy j-hero">
+        <div className="j-copy j-hero" data-on="0,0.62">
           <h1>{j.hall.title}</h1>
           <p className="j-lead">{j.hall.lead}</p>
           <ul className="j-status">
@@ -66,39 +60,33 @@ export function Departure({ t, j }: { t: Dictionary; j: JourneyText }) {
             ))}
           </ul>
         </div>
-        <p className="j-hint j-hint-dark">{j.hall.hint}</p>
-        <p className="j-hint j-hint-lit">{j.hall.scroll}</p>
+        <p className="j-hint j-hint-dark" data-on="0,0.1">
+          {j.hall.hint}
+        </p>
+        <p className="j-hint j-hint-lit" data-on="0,0.6">
+          {j.hall.scroll}
+        </p>
       </Track>
 
-      <Passage
-        film="press"
-        image={hall}
-        stops={[TIMES.presse - 5, TIMES.presse]}
-        length={380}
-        range={[0.1, 0.86]}
-      />
+      <Passage scene="to-press" stops={[TIMES.presse - 5, TIMES.presse]} length={310} />
 
       <Track
         id="presse"
-        until="tor"
-        length={400}
-        over={0.35}
+        stops={[TIMES.presse, TIMES.tor - 4]}
+        length={380}
         rest={0.62}
-        dial="small"
         label={j.stations.presse}
       >
-        <div className="j-zoom">
-          <Plate image={press} />
-        </div>
+        <Plate image={press} />
         <div className="j-copy j-top">
-          <h2 data-on="0.14,0.9">{j.press.title}</h2>
-          <p data-on="0.2,0.9">{j.press.text}</p>
+          <h2 data-on="0.14,0.86">{j.press.title}</h2>
+          <p data-on="0.2,0.86">{j.press.text}</p>
         </div>
         <ol className="j-tyre">
           {j.press.layers.map((layer, index) => (
             <li key={layer.part} style={{ "--i": index } as CSSProperties}>
               <Image src={LAYERS[index]!} alt="" sizes="(min-width: 800px) 24vw, 40vw" />
-              <div data-on={`${0.5 + index * 0.03},0.84`}>
+              <div data-on={`${0.45 + index * 0.025},0.8`}>
                 <small>{layer.part}</small>
                 <b>{layer.role}</b>
                 <span>
@@ -109,12 +97,12 @@ export function Departure({ t, j }: { t: Dictionary; j: JourneyText }) {
           ))}
         </ol>
         {voice ? (
-          <figure className="j-voice" data-on="0.63,0.84">
+          <figure className="j-voice" data-on="0.56,0.8">
             <blockquote>{voice.quote}</blockquote>
             <figcaption>{voice.source}</figcaption>
           </figure>
         ) : null}
-        <div className="j-actions j-corner" data-on="0.5,0.86">
+        <div className="j-actions j-corner" data-on="0.45,0.82">
           <Sheet label={j.ride.details} title={j.stations.presse} close={close} look="quiet">
             {[...career("michelin"), ...career("metallbauer")].map((item) => (
               <CareerDetails key={item.id} item={item} />
@@ -123,23 +111,23 @@ export function Departure({ t, j }: { t: Dictionary; j: JourneyText }) {
         </div>
       </Track>
 
-      <Track id="tor" until="strasse" length={620} over={0.6} rest={0.3} label={j.stations.tor}>
-        <Plate image={hall}>
-          <FilmCanvas film="gate" range={[0.1, 0.92]} />
-        </Plate>
+      <Passage scene="to-gate" stops={[TIMES.tor - 4, TIMES.tor]} length={190} />
+
+      <Track id="tor" until="strasse" length={560} rest={0.3} label={j.stations.tor}>
+        <Plate image={hall} />
         <div className="j-lines">
           {j.gate.lines.map((line, index) => (
-            <p key={line} data-on={["0.12,0.28", "0.32,0.47", "0.5,0.62"][index]}>
+            <p key={line} data-on={["0.08,0.26", "0.3,0.46", "0.49,0.62"][index]}>
               {line}
             </p>
           ))}
         </div>
-        <p className="j-statement" data-on="0.66,0.97">
+        <p className="j-statement" data-on="0.66,0.95">
           {statementWords(t.statement.text).map((word, index, all) => (
             <span
               key={index}
-              className={word.accent ? "j-accent" : undefined}
-              style={{ "--at": (0.67 + (index / all.length) * 0.2).toFixed(3) } as CSSProperties}
+              className={word.accent ? "j-word j-accent" : "j-word"}
+              data-on={`${(0.67 + (index / all.length) * 0.17).toFixed(3)},1`}
             >
               {word.text}{" "}
             </span>
@@ -157,20 +145,14 @@ export function Departure({ t, j }: { t: Dictionary; j: JourneyText }) {
       <Track
         id="strasse"
         stops={[TIMES.strasse, TIMES.bahnsteig - 10]}
-        length={640}
-        over={0.4}
+        length={580}
         rest={0.34}
         label={j.stations.strasse}
       >
-        <div className="j-zoom">
-          <Plate image={road}>
-            <FilmCanvas film="road" range={[0.07, 0.94]} />
-          </Plate>
-        </div>
-        <canvas
+        <Plate image={road} />
+        <span
           className="j-points"
           data-shapes={j.road.shapes.map((shape) => shape.join("|")).join(";")}
-          data-range="0.44,0.99"
           aria-hidden="true"
         />
         <div className="j-copy j-top">
@@ -181,14 +163,14 @@ export function Departure({ t, j }: { t: Dictionary; j: JourneyText }) {
           {t.credentials.fields.map((field, index) => (
             <li
               key={field.name}
-              className={field.top ? "j-top-grade" : undefined}
-              style={{ "--i": index, "--at": (0.12 + index * 0.022).toFixed(3) } as CSSProperties}
+              className={field.top ? "j-post j-top-grade" : "j-post"}
+              data-on={`${(0.1 + index * 0.02).toFixed(3)},1`}
             >
               <b>
                 <span className="sr-only">{j.road.grade} </span>
                 {field.grade}
               </b>
-              <span>{field.name}</span>
+              <span>{soften(field.name)}</span>
             </li>
           ))}
         </ol>
@@ -209,26 +191,22 @@ export function Departure({ t, j }: { t: Dictionary; j: JourneyText }) {
       </Track>
 
       <Passage
-        film="platform"
-        image={roadLow}
-        stops={[TIMES.bahnsteig - 10, TIMES.bahnsteig]}
-        length={360}
-        range={[0.1, 0.87]}
+        scene="to-platform"
+        stops={[TIMES.bahnsteig - 10, TIMES.bahnsteig - 3]}
+        length={310}
       />
+      <Passage scene="to-board" stops={[TIMES.bahnsteig - 3, TIMES.bahnsteig]} length={230} />
 
       <Track
         id="bahnsteig"
         stops={[TIMES.bahnsteig, TIMES["live-ticker"] - 8]}
-        length={300}
-        over={0.3}
+        length={240}
         rest={0.5}
-        dial="small"
         label={j.stations.bahnsteig}
       >
-        <div className="j-zoom">
-          <Plate image={platform} />
-        </div>
-        <div className="j-board" data-flaps="">
+        <Plate image={board} />
+        {/* Lies exactly on the board that hangs on the platform. */}
+        <div className="j-board" data-flaps="" data-on="0.06,0.92">
           <h2>{j.board.title}</h2>
           <ol>
             {RIDE.map((id, line) => {
@@ -259,11 +237,9 @@ export function Departure({ t, j }: { t: Dictionary; j: JourneyText }) {
       </Track>
 
       <Passage
-        film="boarding"
-        image={platform}
+        scene="to-train"
         stops={[TIMES["live-ticker"] - 8, TIMES["live-ticker"]]}
-        length={440}
-        range={[0.08, 0.9]}
+        length={470}
       />
     </>
   );

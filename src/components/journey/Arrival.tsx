@@ -4,10 +4,8 @@ import type { CSSProperties } from "react";
 import door from "@/assets/journey/door.jpg";
 import steam from "@/assets/journey/door-steam.jpg";
 import facade from "@/assets/journey/facade.jpg";
-import lift from "@/assets/journey/lift.webp";
-import outlook from "@/assets/journey/outlook.jpg";
+import lift from "@/assets/journey/lift.jpg";
 import table from "@/assets/journey/table.jpg";
-import tunnel from "@/assets/journey/window-tunnel.jpg";
 import { CONTACT } from "@/content/contact";
 import { DOCUMENTS } from "@/content/documents";
 import { TIMES, type JourneyText } from "@/content/journey";
@@ -16,19 +14,18 @@ import type { Dictionary } from "@/content/types";
 import { cvUrl, documentUrl } from "@/lib/docs";
 import type { Locale } from "@/lib/i18n";
 import { flow, renderInline } from "@/lib/inline";
+import { soften } from "@/lib/soften";
 import { Portrait } from "../Portrait";
 import { RichText } from "../RichText";
 import { CareerDetails } from "./Departure";
 import { LiquidLink } from "./Liquid";
 import { Sheet } from "./Sheet";
-import { PLATE_SIZES, Passage, Plate, Track } from "./Stage";
+import { Passage, Plate, Track } from "./Stage";
 import { LayerSwitch } from "./Switches";
 
 /** Windows of the facade as shares of the picture: 12 columns and 5 rows. */
 const WINDOW = { left: 0.0245, column: 0.08132, width: 0.0572, height: 0.117 };
 const ROWS = [0.0462, 0.1938, 0.3413, 0.4871, 0.632];
-/** Shop windows on the ground floor: left edge of each. */
-const SHOPS = [0.0265, 0.1885, 0.6755, 0.8375];
 
 export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; locale: Locale }) {
   const close = j.timetable.close;
@@ -48,68 +45,51 @@ export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; local
 
   return (
     <>
-      <Passage
-        film="city"
-        image={tunnel}
-        stops={[TIMES.stadt - 4, TIMES.stadt]}
-        length={400}
-        range={[0.1, 0.87]}
-      />
+      <Passage scene="to-city" stops={[TIMES.stadt - 4, TIMES.stadt]} length={340} />
 
       <Track
         id="stadt"
-        until="aufzug"
-        length={800}
-        over={0.3}
-        rest={0.24}
-        dial="small"
+        stops={[TIMES.stadt, TIMES.aufzug - 6]}
+        length={820}
+        rest={0.14}
         label={j.stations.stadt}
       >
-        <div className="j-facade">
-          <Plate image={facade}>
-            {SHOPS.map((left, index) => (
-              <span
-                key={left}
-                className="j-shop"
-                data-on={`${(0.14 + index * 0.08).toFixed(3)},1`}
-                style={{ left: `${left * 100}%` }}
-              />
+        <Plate image={facade} />
+        <div className="j-front">
+          <ul className="j-skills">
+            {[...skills, ...languages].map((skill, index) => (
+              <li
+                key={skill}
+                data-skill=""
+                data-layers={layersOf(skill)}
+                style={
+                  {
+                    left: `${(WINDOW.left + (index % 12) * WINDOW.column) * 100}%`,
+                    top: `${(ROWS[Math.floor(index / 12)] ?? 0) * 100}%`,
+                  } as CSSProperties
+                }
+              >
+                <span>{soften(skill)}</span>
+              </li>
             ))}
-            <ul className="j-skills">
-              {[...skills, ...languages].map((skill, index) => (
-                <li
-                  key={skill}
-                  data-layers={layersOf(skill)}
-                  style={
-                    {
-                      left: `${(WINDOW.left + (index % 12) * WINDOW.column) * 100}%`,
-                      top: `${(ROWS[Math.floor(index / 12)] ?? 0) * 100}%`,
-                      "--at": (0.57 + ((index * 17) % 46) * 0.0052).toFixed(4),
-                    } as CSSProperties
-                  }
-                >
-                  <span>{skill}</span>
-                </li>
-              ))}
-            </ul>
-          </Plate>
+          </ul>
         </div>
-        <div className="j-copy j-practice">
-          <h2 data-on="0.12,0.5">{j.city.practice}</h2>
+        {/* From the third shop on the words stand on the other side. */}
+        <i className="j-flip" data-on="0.265,0.6" aria-hidden="true" />
+        <div className="j-copy j-practice" data-on="0.09,0.525">
+          <h2>{j.city.practice}</h2>
           <ol>
             {t.practice.modules.map((module, index) => (
               <li
                 key={module.tab}
-                data-on={
-                  [0.14, 0.22, 0.3, 0.38].map((at) => `${at},${(at + 0.08).toFixed(3)}`)[index]
-                }
+                data-on={["-1,0.188", "0.19,0.288", "0.29,0.388", "0.39,0.458"][index]}
               >
                 <h3>{module.title}</h3>
                 <p>{module.text}</p>
                 <p className="j-tech">{module.chips.join(", ")}</p>
               </li>
             ))}
-            <li data-on="0.46,0.53" className="j-voices">
+            <li data-on="0.46,1" className="j-voices">
               {voices.map((voice) => (
                 <figure key={voice.quote}>
                   <blockquote>{voice.quote}</blockquote>
@@ -118,7 +98,7 @@ export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; local
               ))}
             </li>
           </ol>
-          <div className="j-actions" data-on="0.14,0.52">
+          <div className="j-actions">
             <Sheet label={j.ride.details} title={t.practice.title} close={close} look="quiet">
               {practice.map((item) => (
                 <CareerDetails key={item.id} item={item} />
@@ -126,7 +106,7 @@ export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; local
             </Sheet>
           </div>
         </div>
-        <div className="j-lit" data-on="0.62,0.985">
+        <div className="j-lit" data-on="0.64,0.93">
           <h2>{j.city.skills}</h2>
           <LayerSwitch
             label={j.city.layers}
@@ -136,23 +116,25 @@ export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; local
         </div>
       </Track>
 
+      <Passage scene="to-lift" stops={[TIMES.aufzug - 6, TIMES.aufzug]} length={470} />
+
       <Track
         id="aufzug"
-        until="tuer"
+        stops={[TIMES.aufzug, TIMES.tuer - 3]}
         length={900}
-        over={0.6}
-        rest={0.12}
-        dial="small"
-        tone="day"
+        rest={0.05}
         label={j.stations.aufzug}
       >
-        <div className="j-outlook">
-          <Image src={outlook} alt="" fill sizes="100vw" />
+        <Plate image={lift} />
+        {/* The display of the cabin shows the floor. */}
+        <div className="j-cover" aria-hidden="true">
+          <p className="j-display" data-on="0,1">
+            <i />
+            <b data-floor="">E</b>
+          </p>
         </div>
-        <div className="j-carriage j-cabin">
-          <Image src={lift} alt="" fill sizes={PLATE_SIZES} />
-        </div>
-        <div className="j-copy j-top">
+        <i className="j-flip" data-on="0.07,1" aria-hidden="true" />
+        <div className="j-copy j-top j-lift-copy" data-on="0.01,0.985">
           <h2>{j.lift.title}</h2>
           <p>{j.lift.text}</p>
           <div className="j-actions">
@@ -185,14 +167,16 @@ export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; local
           {DOCUMENTS.map((doc, index) => {
             const text = t.credentials.documents[doc.id];
             const href = documentUrl(doc.file);
-            const way = 0.9 / count;
-            const from = 0.06 + index * way;
+            const way = 0.86 / count;
+            const from = 0.1 + index * way;
             return (
               <li
                 key={doc.id}
                 id={`etage-${index + 1}`}
                 data-q={`${(from - way * 0.35).toFixed(4)},${(from + way * 1.35).toFixed(4)}`}
                 data-rest="0.5"
+                data-slide=""
+                data-floor-at={`${from},${way.toFixed(5)}`}
               >
                 <small>
                   {j.lift.floor} {index + 1}
@@ -227,7 +211,7 @@ export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; local
             );
           })}
         </ol>
-        <nav className="j-buttons" aria-label={t.credentials.tableCaption}>
+        <nav className="j-buttons" data-on="0.01,0.985" aria-label={t.credentials.tableCaption}>
           {DOCUMENTS.map((doc, index) => (
             <a
               key={doc.id}
@@ -240,27 +224,26 @@ export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; local
         </nav>
       </Track>
 
+      <Passage scene="to-door" stops={[TIMES.tuer - 3, TIMES.tuer]} length={340} tone="day" />
+
       <Track
         id="tuer"
         stops={[TIMES.tuer, TIMES.tisch - 4]}
-        length={420}
-        over={0.6}
-        rest={0.4}
-        dial="small"
+        length={360}
+        rest={0.3}
         tone="day"
         label={j.stations.tuer}
       >
-        <div className="j-zoom">
-          <Plate image={door}>
-            <div className="j-pane">
-              <span data-steam="" hidden>
-                <Image src={steam} alt="" sizes="60vw" loading="eager" />
-              </span>
-              <canvas data-glass="" aria-hidden="true" />
-            </div>
-          </Plate>
-        </div>
-        <div className="j-profile j-left" data-on="0,0.8">
+        <Plate image={door}>
+          <div className="j-pane" data-on="-1,0.82">
+            <span data-steam="" hidden>
+              <Image src={steam} alt="" sizes="60vw" loading="eager" />
+            </span>
+            <canvas data-glass="" aria-hidden="true" />
+          </div>
+        </Plate>
+        <i className="j-flip" data-on="0.4,1" aria-hidden="true" />
+        <div className="j-profile j-left" data-on="0.02,0.8">
           <div className="j-person">
             <Portrait t={t.hero.portrait} />
             <h2>{j.door.title}</h2>
@@ -279,7 +262,7 @@ export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; local
             </Sheet>
           </div>
         </div>
-        <div className="j-profile j-right" data-on="0,0.8">
+        <div className="j-profile j-right" data-on="0.02,0.8">
           <dl>
             {t.profile.facts.items.map((fact) => (
               <div key={fact.label}>
@@ -297,20 +280,11 @@ export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; local
         </div>
       </Track>
 
-      <Passage
-        film="table"
-        image={door}
-        stops={[TIMES.tisch - 4, TIMES.tisch]}
-        length={380}
-        range={[0.1, 0.86]}
-        tone="day"
-      />
+      <Passage scene="to-table" stops={[TIMES.tisch - 4, TIMES.tisch]} length={330} tone="day" />
 
-      <Track id="tisch" length={230} over={0.3} rest={1} tone="day" label={j.stations.tisch}>
-        <div className="j-zoom">
-          <Plate image={table} />
-        </div>
-        <div className="j-table">
+      <Track id="tisch" length={200} rest={1} tone="day" label={j.stations.tisch}>
+        <Plate image={table} />
+        <div className="j-table" data-on="0.3,2">
           <h2>{j.table.title}</h2>
           <p>{j.table.text}</p>
           <div className="j-actions">
@@ -345,7 +319,7 @@ export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; local
             </li>
           </ul>
         </div>
-        <footer className="j-foot">
+        <footer className="j-foot" data-on="0.4,2">
           <a href="#halle">{j.table.again}</a>
           <Link href={`/${locale}/impressum`}>{t.footer.imprint}</Link>
           <Link href={`/${locale}/datenschutz`}>{t.footer.privacy}</Link>

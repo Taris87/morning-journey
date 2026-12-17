@@ -27,14 +27,13 @@ export function startFlaps(root: HTMLElement, signal: AbortSignal) {
       if (!open) clearInterval(timer);
     }, 42);
   };
-  const track = board.closest<HTMLElement>("[data-track]");
   let shown = false;
   const watch = new MutationObserver(() => {
-    const live = track?.hasAttribute("data-live") ?? false;
+    const live = board.classList.contains("on");
     if (live && !shown) turn();
     shown = live;
   });
-  if (track) watch.observe(track, { attributes: true, attributeFilter: ["data-live"] });
+  watch.observe(board, { attributes: true, attributeFilter: ["class"] });
   signal.addEventListener("abort", () => {
     watch.disconnect();
     clearInterval(timer);

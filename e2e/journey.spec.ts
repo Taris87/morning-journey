@@ -9,11 +9,42 @@ const PROJECTS = [
   "vital",
   "bewerbung",
 ];
+const STATIONS = [
+  "halle",
+  "presse",
+  "tor",
+  "strasse",
+  "bahnsteig",
+  ...PROJECTS,
+  "stadt",
+  "aufzug",
+  "tuer",
+  "tisch",
+];
 const root = (page: Page) => page.locator(".journey");
 
+/** Puts a silent worker in the place of the painter. */
+const replacePainter = (page: Page, script: string) =>
+  page.addInitScript((source) => {
+    const Original = window.Worker;
+    window.Worker = class extends Original {
+      constructor() {
+        super(URL.createObjectURL(new Blob([source])));
+      }
+    };
+  }, script);
+
+/** Opens the page for everything that happens in front of the film, so without painting it. */
 async function open(page: Page, hash = "") {
+  await replacePainter(page, "onmessage = () => {}");
   await page.goto(`/de/journey${hash}`);
   await expect(root(page)).toHaveAttribute("data-motion", "");
+}
+
+/** Opens the page and waits until the first picture of the film stands. */
+async function openFilm(page: Page, hash = "") {
+  await page.goto(`/de/journey${hash}`);
+  await expect(root(page)).toHaveAttribute("data-film", "", { timeout: 20_000 });
 }
 
 /** Opacity of an element as the visitor sees it, including everything around it. */
@@ -28,16 +59,46 @@ const visible = (page: Page, selector: string) =>
       return opacity;
     });
 
+/** Scrolls to a share of a station, or of the way to it ("to-lift"). */
+const goTo = (page: Page, name: string, share: number) =>
+  page.evaluate(
+    ([id, at]) => {
+      const track =
+        document.getElementById(id) ?? document.querySelector<HTMLElement>(`[data-scene="${id}"]`)!;
+      const top = track.getBoundingClientRect().top + scrollY;
+      scrollTo({ top: top + (track.offsetHeight - innerHeight) * at, behavior: "instant" });
+    },
+    [name, share] as const,
+  );
+
+/** Mean colour of a part of the film, given in shares of the window. */
+const colour = (page: Page, left: number, top: number, width: number, height: number) =>
+  page.evaluate(
+    ([x, y, w, h]) => {
+      const film = document.querySelector<HTMLCanvasElement>(".j-film canvas")!;
+      const copy = new OffscreenCanvas(40, 40).getContext("2d")!;
+      const { width: fw, height: fh } = film;
+      copy.drawImage(film, x * fw, y * fh, w * fw, h * fh, 0, 0, 40, 40);
+      const { data } = copy.getImageData(0, 0, 40, 40);
+      const sum = [0, 0, 0];
+      data.forEach((value, index) => index % 4 < 3 && (sum[index % 4]! += value / 1600));
+      return sum.map(Math.round);
+    },
+    [left, top, width, height] as const,
+  );
+const light = async (...place: Parameters<typeof colour>) =>
+  (await colour(...place)).reduce((a, b) => a + b, 0);
+
 test.describe("journey", () => {
   test("a click switches on the light in the hall", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    await open(page);
-    const hall = page.locator("#halle");
-    await expect(hall).not.toHaveAttribute("data-lit");
+    await openFilm(page);
     await expect(page.getByText("machen Sie Licht")).toBeVisible();
+    const dark = await light(page, 0, 0.1, 1, 0.8);
     await page.mouse.click(900, 620);
-    await expect(hall).toHaveAttribute("data-lit", "");
+    await expect(page.locator("#halle")).toHaveAttribute("data-state", "lit");
+    await expect.poll(() => light(page, 0, 0.1, 1, 0.8)).toBeGreaterThan(dark * 1.15);
     await expect(page.locator("[data-clock-face]")).toHaveText("05:11");
     expect(errors).toEqual([]);
   });
@@ -57,40 +118,84 @@ test.describe("journey", () => {
     }
   });
 
-  test("the departure board takes the visitor to a project", async ({ page }) => {
-    await open(page, "#bahnsteig");
+  test("the film follows the scrolling forwards and backwards", async ({ page }) => {
+    await openFilm(page);
+    // The street lies behind the glass of the lift, and then the sky.
+    await goTo(page, "aufzug", 0.03);
+    const street = await expect
+      .poll(() => light(page, 0.3, 0.2, 0.3, 0.2), { timeout: 15_000 })
+      .toBeGreaterThan(60)
+      .then(() => light(page, 0.3, 0.2, 0.3, 0.2));
+    await goTo(page, "aufzug", 0.97);
+    await expect
+      .poll(() => light(page, 0.3, 0.2, 0.3, 0.2), { timeout: 15_000 })
+      .toBeGreaterThan(street * 1.3);
+    await goTo(page, "aufzug", 0.03);
+    await expect
+      .poll(async () => Math.abs((await light(page, 0.3, 0.2, 0.3, 0.2)) / street - 1), {
+        timeout: 15_000,
+      })
+      .toBeLessThan(0.12);
+  });
+
+  test("the projects stand on the board that hangs on the platform", async ({ page }) => {
+    await openFilm(page, "#bahnsteig");
+    const board = page.locator(".j-board");
+    await expect.poll(() => visible(page, ".j-board")).toBeGreaterThan(0.9);
+    const box = (await board.boundingBox())!;
+    const { width, height } = page.viewportSize()!;
+    // Around the words lies the black face of the board in the picture.
+    const at = [box.x / width, box.y / height, box.width / width, box.height / height] as const;
+    await expect.poll(() => light(page, ...at), { timeout: 15_000 }).toBeLessThan(110);
+    expect(await light(page, 0.02, 0.35, 0.12, 0.15)).toBeGreaterThan(140);
     await page.getByRole("link", { name: "07:46 Bernd’s Blockhaus" }).click();
     await expect(root(page)).toHaveAttribute("data-station", "blockhaus");
     await expect(page.locator("#blockhaus-title")).toBeFocused();
   });
 
-  test("the picture falls apart around the pointer and closes again", async ({ page }) => {
-    await open(page, "#touren");
-    const view = page.locator("#touren [data-pixels]");
-    // Scrolling opens the part with the real screenshot; a little earlier the picture is whole.
-    await page.evaluate(() => scrollBy({ top: -0.06 * 14.6 * innerHeight, behavior: "instant" }));
-    await expect(view).not.toHaveAttribute("data-pixelated");
-    const box = (await view.boundingBox())!;
-    await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.5);
-    await expect(view).toHaveAttribute("data-pixelated", "");
-    const hole = () =>
-      view.locator("canvas").evaluate((canvas: HTMLCanvasElement) => {
-        const pixels = canvas
-          .getContext("2d")!
-          .getImageData(canvas.width * 0.7 - 20, canvas.height * 0.5 - 20, 40, 40).data;
-        return pixels.filter((value, index) => index % 4 === 3 && value < 60).length;
-      });
-    await expect.poll(hole).toBeGreaterThan(300);
-    await page.mouse.move(5, 5);
-    await expect(view).not.toHaveAttribute("data-pixelated");
+  test("the picture of a project stands still while the words are there", async ({ page }) => {
+    await openFilm(page, "#touren");
+    const slot = page.locator('[data-slot="touren"]');
+    const places: string[] = [];
+    for (const share of [1.4, 1.5, 1.6]) {
+      await goTo(page, "live-ticker", share / PROJECTS.length);
+      await expect.poll(() => visible(page, "#touren .j-panel")).toBeGreaterThan(0.9);
+      places.push(JSON.stringify(await slot.boundingBox()));
+    }
+    expect(new Set(places).size).toBe(1);
+    // The real screenshot fills its place: the map is bright, the motorway behind it dark.
+    const box = (await slot.boundingBox())!;
+    const { width, height } = page.viewportSize()!;
+    const at = [box.x / width, box.y / height, box.width / width, box.height / height] as const;
+    await expect.poll(() => light(page, ...at), { timeout: 15_000 }).toBeGreaterThan(420);
   });
 
-  test("scrolling shows the real project without a pointer", async ({ page }) => {
-    await open(page, "#blockhaus");
-    await expect(page.locator("#blockhaus [data-pixels]")).toHaveAttribute("data-pixelated", "");
-    await expect(
-      page.getByAltText("Startseite von Bernd’s Blockhaus mit Fotocollage"),
-    ).toBeVisible();
+  test("the picture falls apart around the pointer and closes again", async ({ page }) => {
+    await openFilm(page);
+    const place = [0.6, 0.4, 0.08, 0.1] as const;
+    // The project is not open yet here, the window shows the motorway.
+    await goTo(page, "live-ticker", 1.21 / PROJECTS.length);
+    let calm = 0;
+    await expect
+      .poll(
+        async () => {
+          const before = calm;
+          calm = await light(page, ...place);
+          // After a jump the dark hall stays until the brighter motorway is there.
+          return calm > 200 && before === calm;
+        },
+        { timeout: 15_000, intervals: [700] },
+      )
+      .toBe(true);
+    const { width, height } = page.viewportSize()!;
+    await page.mouse.move(width * 0.64, height * 0.45, { steps: 4 });
+    await expect
+      .poll(async () => Math.abs((await light(page, ...place)) - calm), { timeout: 15_000 })
+      .toBeGreaterThan(12);
+    await page.mouse.move(width * 0.5, 4);
+    await expect
+      .poll(async () => Math.abs((await light(page, ...place)) - calm), { timeout: 15_000 })
+      .toBeLessThan(6);
   });
 
   test("a click of the mouse wheel becomes a soft move", async ({ page }) => {
@@ -107,7 +212,7 @@ test.describe("journey", () => {
     });
     await page.mouse.wheel(0, 100);
     const read = () => page.evaluate(() => (window as unknown as { places: number[] }).places);
-    await expect.poll(async () => (await read()).at(-1)! - (await read())[0]!).toBeGreaterThan(70);
+    await expect.poll(async () => (await read()).at(-1)! - (await read())[0]!).toBeGreaterThan(75);
     const places = await read();
     const steps = places.slice(1).map((place, index) => place - places[index]!);
     expect(Math.max(...steps)).toBeLessThan(30);
@@ -117,51 +222,6 @@ test.describe("journey", () => {
     await page.mouse.wheel(0, 400);
     await page.evaluate(() => (location.hash = "#tisch"));
     await expect(root(page)).toHaveAttribute("data-station", "tisch");
-  });
-
-  test("a film leads from one station to the next and back", async ({ page }) => {
-    await open(page);
-    const film = page.locator(".j-to-boarding canvas");
-    /** Brightness on the left half, where the train comes in. */
-    const light = () =>
-      film.evaluate((canvas: HTMLCanvasElement) => {
-        const { data } = canvas.getContext("2d")!.getImageData(100, 100, 300, 300);
-        return data.reduce((sum, value, index) => (index % 4 === 3 ? sum : sum + value), 0);
-      });
-    const goTo = (share: number) =>
-      page.evaluate((at) => {
-        const track = document.querySelector<HTMLElement>(".j-to-boarding")!;
-        const top = track.getBoundingClientRect().top + scrollY;
-        scrollTo({ top: top + (track.offsetHeight - innerHeight) * at, behavior: "instant" });
-      }, share);
-    await goTo(0.1);
-    await expect(film).toHaveAttribute("data-ready", "");
-    const platform = await light();
-    await goTo(0.35);
-    await expect.poll(async () => (await light()) / platform).toBeLessThan(0.6);
-    await goTo(0.1);
-    await expect.poll(async () => (await light()) / platform).toBeGreaterThan(0.95);
-  });
-
-  test("without a decoder the journey fades from picture to picture", async ({ page }) => {
-    await page.addInitScript(() => Reflect.deleteProperty(window, "VideoDecoder"));
-    const films: string[] = [];
-    page.on("request", (request) => {
-      if (request.url().endsWith(".bin")) films.push(request.url());
-    });
-    await open(page, "#bahnsteig");
-    await expect(root(page)).toHaveAttribute("data-stills", "");
-    await expect.poll(() => visible(page, ".j-board")).toBeGreaterThan(0.9);
-    expect(films).toEqual([]);
-  });
-
-  test("on a phone the window and the words of a project share the screen", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await open(page, "#casecobra");
-    await expect(page.locator("#casecobra-title")).toBeInViewport();
-    await expect(page.locator("#casecobra").getByRole("link", { name: "Demo" })).toBeInViewport();
-    const view = (await page.locator("#casecobra .j-view").boundingBox())!;
-    expect(view.height).toBeGreaterThan(300);
   });
 
   test("the colour of a button reaches for the pointer", async ({ page }) => {
@@ -189,6 +249,19 @@ test.describe("journey", () => {
       "aria-pressed",
       "true",
     );
+  });
+
+  test("the lift shows its floor", async ({ page }) => {
+    await open(page, "#aufzug");
+    const floor = page.locator("[data-floor]");
+    await expect(floor).toHaveText("E");
+    for (const [link, text] of [
+      ["Etage 4", "4"],
+      ["Etage 9", "9"],
+    ] as const) {
+      await page.getByRole("link", { name: new RegExp(link) }).click();
+      await expect(floor).toHaveText(text);
+    }
   });
 
   test("the Tab key reaches every project and brings it on stage", async ({ page }) => {
@@ -237,46 +310,115 @@ test.describe("journey", () => {
     [390, 844],
     [768, 1024],
     [1024, 700],
-    [1920, 1080],
+    [1280, 720],
+    [1366, 768],
+    [1375, 983],
+    [1920, 940],
   ] as const)
-    test(`nothing sticks out sideways at ${width} × ${height}`, async ({ page }) => {
+    test(`the clock covers no words at ${width} × ${height}`, async ({ page }) => {
+      test.slow();
       await page.setViewportSize({ width, height });
       await open(page);
-      for (const id of [
-        "presse",
-        "strasse",
-        "bahnsteig",
-        "casecobra",
-        "stadt",
-        "aufzug",
-        "tuer",
-        "tisch",
-      ]) {
-        await page.evaluate((hash) => (location.hash = hash), `#${id}`);
-        expect(
-          await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
-          id,
-        ).toBeLessThanOrEqual(0);
-      }
+      await page.addStyleTag({ content: "*, *::before { transition: none !important }" });
+      const sizes = new Set<string>();
+      const covered: string[] = [];
+      for (const station of STATIONS.filter((id) => !PROJECTS.slice(1).includes(id)))
+        for (let step = 0; step <= 40; step += 1) {
+          await goTo(page, station, step / 40);
+          await page.evaluate(() => new Promise((done) => setTimeout(done, 40)));
+          const found = await page.evaluate(() => {
+            const clock = document.querySelector("[data-clock-face]")!.getBoundingClientRect();
+            const words: string[] = [];
+            const all = document.createTreeWalker(
+              document.querySelector("[data-track][data-live]")!,
+              NodeFilter.SHOW_TEXT,
+            );
+            for (let node = all.nextNode(); node; node = all.nextNode()) {
+              const parent = node.parentElement!;
+              if (!node.textContent!.trim() || parent.closest("dialog, .sr-only, .j-facts-plain"))
+                continue;
+              let opacity = 1;
+              let hidden = false;
+              for (let at: Element | null = parent; at; at = at.parentElement) {
+                const style = getComputedStyle(at);
+                opacity *= Number(style.opacity);
+                hidden ||= style.display === "none" || style.visibility === "hidden";
+              }
+              if (hidden || opacity < 0.2) continue;
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              for (const box of range.getClientRects())
+                if (
+                  box.right > clock.left + 1 &&
+                  box.left < clock.right - 1 &&
+                  box.bottom > clock.top + 1 &&
+                  box.top < clock.bottom - 1
+                )
+                  words.push(node.textContent!.trim().slice(0, 40));
+            }
+            return {
+              words,
+              size: getComputedStyle(document.querySelector("[data-clock-face]")!).fontSize,
+              place: `${Math.round(clock.left)},${Math.round(clock.top)}`,
+            };
+          });
+          sizes.add(`${found.size} ${found.place}`);
+          for (const word of found.words) covered.push(`${station} ${step * 2.5} %: ${word}`);
+        }
+      expect(covered).toEqual([]);
+      // One size and one place for the whole journey.
+      expect([...sizes]).toHaveLength(1);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+      ).toBeLessThanOrEqual(0);
     });
+
+  test("on a phone the window and the words of a project share the screen", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, "#casecobra");
+    await expect(page.locator("#casecobra-title")).toBeInViewport();
+    await expect(page.locator("#casecobra").getByRole("link", { name: "Demo" })).toBeInViewport();
+    const slot = (await page.locator('[data-slot="casecobra"]').boundingBox())!;
+    const title = (await page.locator("#casecobra-title").boundingBox())!;
+    expect(slot.width).toBeGreaterThan(300);
+    expect(title.y).toBeGreaterThan(slot.y + slot.height);
+  });
 });
 
-test.describe("journey with reduced motion", () => {
-  test.use({ contextOptions: { reducedMotion: "reduce" } });
-
-  test("is a plain page with everything in it and without the film", async ({ page }) => {
-    const films: string[] = [];
-    page.on("request", (request) => {
-      if (request.url().endsWith(".bin")) films.push(request.url());
-    });
-    await page.goto("/de/journey");
+test.describe("plain journey", () => {
+  /** Everything stands on a normal page, and no film is fetched. */
+  async function checkPlain(page: Page, films: string[]) {
     await expect(root(page)).not.toHaveAttribute("data-motion");
     for (const heading of ["Kein Lkw soll leer fahren", "Nach oben geht es mit Nachweisen."]) {
       const title = page.getByRole("heading", { name: heading });
       await title.scrollIntoViewIfNeeded();
       await expect(title).toBeInViewport();
+      await expect.poll(() => title.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
     }
     await expect.poll(() => visible(page, "#stadt .j-practice li:last-child")).toBe(1);
+    await expect(page.locator('[data-slot="vital"] img').first()).toBeVisible();
     expect(films).toEqual([]);
+  }
+  const watch = (page: Page) => {
+    const films: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().endsWith(".bin")) films.push(request.url());
+    });
+    return films;
+  };
+
+  test("for people who prefer less motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const films = watch(page);
+    await page.goto("/de/journey");
+    await checkPlain(page, films);
+  });
+
+  test("for browsers that cannot play the film", async ({ page }) => {
+    await replacePainter(page, 'postMessage({ type: "unable" })');
+    const films = watch(page);
+    await page.goto("/de/journey");
+    await expect(root(page)).toHaveAttribute("data-plain", "");
+    await checkPlain(page, films);
   });
 });

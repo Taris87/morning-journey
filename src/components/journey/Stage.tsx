@@ -5,18 +5,13 @@ import { TIMES, type StationId } from "@/content/journey";
 /** Width of a picture that always covers the window in its own 16:9. */
 export const PLATE_SIZES = "max(100vw, 178vh)";
 
-/**
- * One station: a tall track with a pinned stage. `length` is its height and `over` the part in
- * which it fades in over the station before, both in viewport heights.
- */
+/** One station: a tall track with a pinned stage. `length` is its height in viewport heights. */
 export function Track({
   id,
   until,
   stops,
   length,
-  over = 0.6,
   rest,
-  dial = "big",
   tone = "night",
   className,
   label,
@@ -29,10 +24,8 @@ export function Track({
   /** Clock times for a track with several scenes. */
   stops?: number[];
   length: number;
-  over?: number;
   /** Share of the track at which a link to it arrives. */
   rest?: number;
-  dial?: "big" | "small";
   tone?: "night" | "day";
   className?: string;
   label?: string;
@@ -46,12 +39,10 @@ export function Track({
       className={className ? `j-track ${className}` : "j-track"}
       aria-label={label}
       data-track=""
-      data-over={over || undefined}
       data-clock={times.join(",")}
-      data-dial={dial}
       data-tone={tone}
       data-rest={rest}
-      style={{ "--length": length, "--over": over } as CSSProperties}
+      style={{ "--length": length } as CSSProperties}
       {...data}
     >
       <div className="j-stage">{children}</div>
@@ -60,59 +51,33 @@ export function Track({
 }
 
 /**
- * The way between two stations: a film that moves with the scrolling. It starts on the last picture
+ * The way between two stations: the film goes on with the scrolling. It starts on the last picture
  * of one station and ends on the first picture of the next, so it needs no words of its own.
  */
 export function Passage({
-  film,
-  image,
+  scene,
   stops,
   length,
-  range,
   tone = "night",
 }: {
-  /** Name of the film in public/journey. */
-  film: "press" | "platform" | "boarding" | "city" | "table";
-  /** First picture of the film. */
-  image: StaticImageData;
+  /** Name of the scene in src/journey/picture/scenes.ts. */
+  scene: string;
   stops: [from: number, to: number];
   length: number;
-  range: [from: number, to: number];
   tone?: "night" | "day";
 }) {
   return (
     <div
-      className={`j-track j-passage j-to-${film}`}
+      className="j-track j-passage"
       aria-hidden="true"
       data-track=""
-      data-over="0.3"
+      data-scene={scene}
       data-clock={stops.join(",")}
-      data-dial="big"
       data-tone={tone}
-      style={{ "--length": length, "--over": 0.3 } as CSSProperties}
+      style={{ "--length": length } as CSSProperties}
     >
-      <div className="j-stage">
-        <div className="j-zoom">
-          <Plate image={image}>
-            <FilmCanvas film={film} range={range} />
-          </Plate>
-        </div>
-      </div>
+      <div className="j-stage" />
     </div>
-  );
-}
-
-/** Canvas on which the engine plays a film; `range` is the part of the track it runs in. */
-export function FilmCanvas({ film, range }: { film: string; range: [from: number, to: number] }) {
-  return (
-    <canvas
-      width={1600}
-      height={900}
-      data-film={`/journey/${film}.bin`}
-      data-phone={`/journey/${film}-phone.bin`}
-      data-range={range.join(",")}
-      aria-hidden="true"
-    />
   );
 }
 
