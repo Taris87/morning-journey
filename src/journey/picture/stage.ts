@@ -87,25 +87,69 @@ out vec4 colour;
  */
 void trace(vec2 uv, out vec2 a, out vec2 b) {
   a = b = uv;
-  if (kind != 1 || drift == vec2(0.0)) return;
+  if (drift == vec2(0.0)) return;
   vec2 way = texture(motion, uv).rg * drift;
   way = texture(motion, uv - way * blend).rg * drift;
   a = uv - way * blend;
   b = uv + way * (1.0 - blend);
 }
 
-vec4 look(vec2 uv) {
-  if (kind != 1) return fromA(uv);
-  vec2 a, b;
-  trace(uv, a, b);
-  return mix(fromA(a), fromB(b), blend);
-}
-
 /** Edges of the brightness, to give a film back the sharpness that it loses when enlarged. */
-float edge(sampler2D from, vec2 uv) {
-  return texture(from, uv).r * 4.0 - texture(from, uv + vec2(grain.x, 0.0)).r
+float edge(sampler2D from, vec2 uv, float here) {
+  return here * 4.0 - texture(from, uv + vec2(grain.x, 0.0)).r
     - texture(from, uv - vec2(grain.x, 0.0)).r - texture(from, uv + vec2(0.0, grain.y)).r
     - texture(from, uv - vec2(0.0, grain.y)).r;
+}
+vec4 sharpA(vec2 p) {
+  if (!aSplit) return texture(a0, p);
+  float y = texture(a0, p).r;
+  vec4 c = join(y, texture(a1, p).r, texture(a2, p).r);
+  if (crisp > 0.0) c.rgb += clamp(edge(a0, p, y) * crisp, -0.09, 0.09);
+  return c;
+}
+vec4 sharpB(vec2 p) {
+  if (!bSplit) return texture(b0, p);
+  float y = texture(b0, p).r;
+  vec4 c = join(y, texture(b1, p).r, texture(b2, p).r);
+  if (crisp > 0.0) c.rgb += clamp(edge(b0, p, y) * crisp, -0.09, 0.09);
+  return c;
+}
+
+/* Blur along the movement. The eye sees colours less exactly, so they need fewer places. */
+const float FINE = 13.0, COARSE = 5.0;
+vec4 smearA(vec2 uv) {
+  if (!aSplit) return texture(a0, uv);
+  vec3 sum = vec3(0.0);
+  for (float i = 0.5; i < FINE; i++)
+    sum.x += texture(a0, uv + vec2(blur * (i / FINE - 0.5), 0.0)).r / FINE;
+  for (float i = 0.5; i < COARSE; i++) {
+    vec2 p = uv + vec2(blur * (i / COARSE - 0.5), 0.0);
+    sum.yz += vec2(texture(a1, p).r, texture(a2, p).r) / COARSE;
+  }
+  return join(sum.x, sum.y, sum.z);
+}
+vec4 smearB(vec2 uv) {
+  if (!bSplit) return texture(b0, uv);
+  vec3 sum = vec3(0.0);
+  for (float i = 0.5; i < FINE; i++)
+    sum.x += texture(b0, uv + vec2(blur * (i / FINE - 0.5), 0.0)).r / FINE;
+  for (float i = 0.5; i < COARSE; i++) {
+    vec2 p = uv + vec2(blur * (i / COARSE - 0.5), 0.0);
+    sum.yz += vec2(texture(b1, p).r, texture(b2, p).r) / COARSE;
+  }
+  return join(sum.x, sum.y, sum.z);
+}
+
+vec4 look(vec2 uv) {
+  bool two = kind == 1 && blend > 0.0;
+  if (abs(blur) >= 0.0012) {
+    vec4 c = smearA(uv);
+    return two ? mix(c, smearB(uv), blend) : c;
+  }
+  if (!two) return sharpA(uv);
+  vec2 a, b;
+  trace(uv, a, b);
+  return mix(sharpA(a), sharpB(b), blend);
 }
 
 /** Share of light in the window of the facade that lies at uv. */
@@ -124,42 +168,31 @@ float lit(vec2 uv) {
 
 void main() {
   vec2 uv = crop.xy + at * crop.zw;
-  vec4 c;
-  if (abs(blur) < 0.0012) {
-    c = look(uv);
-    if (crisp > 0.0) {
-      vec2 a, b;
-      trace(uv, a, b);
-      float line = edge(a0, a);
-      if (kind == 1) line = mix(line, edge(b0, b), blend);
-      c.rgb += clamp(line * crisp, -0.09, 0.09);
-    }
-  } else {
-    c = vec4(0.0);
-    for (int i = 0; i < 13; i++) c += look(uv + vec2(blur * (float(i) / 12.0 - 0.5), 0.0));
-    c /= 13.0;
+  float dark = dim;
+  dark = max(dark, shade.y * smoothstep(0.5, 0.0, screen.y));
+  dark = max(dark, shade.x * smoothstep(0.72, 1.0, screen.y));
+  dark = max(dark, shade.z * smoothstep(0.62, 0.2, screen.x));
+  if (kind == 4) {
+    colour = vec4(veil, 1.0) * dark * alpha;
+    return;
   }
+  vec4 c;
+  if (kind == 5) {
+    /* Cut-outs carry their opacity as brightness in the lower half. */
+    vec2 half_ = vec2(uv.x, clamp(uv.y, 0.003, 0.997) * 0.5);
+    float cover = smoothstep(0.08, 0.96, (texture(a0, half_ + vec2(0.0, 0.5)).r - 0.0627) * 1.1644);
+    c = vec4(fromA(half_).rgb, 1.0) * cover;
+  } else c = look(uv);
   if (kind == 2) c = mix(c, fromB(uv), lit(uv));
   if (kind == 3) {
     float line = fract(uv.y * 13.0);
     c = mix(c, fromB(uv), step(line, slats * 1.02));
   }
-  float dark = dim;
-  dark = max(dark, shade.y * smoothstep(0.5, 0.0, screen.y));
-  dark = max(dark, shade.x * smoothstep(0.72, 1.0, screen.y));
-  dark = max(dark, shade.z * smoothstep(0.62, 0.2, screen.x));
-  /* Cut-outs carry their opacity as brightness in the lower half. */
-  if (kind == 5) {
-    vec2 half_ = vec2(uv.x, clamp(uv.y, 0.003, 0.997) * 0.5);
-    float cover = smoothstep(0.08, 0.96, (texture(a0, half_ + vec2(0.0, 0.5)).r - 0.0627) * 1.1644);
-    c = vec4(fromA(half_).rgb, 1.0) * cover;
-  }
-  if (kind == 4) c = vec4(veil, 1.0) * dark;
-  else c.rgb = mix(c.rgb * tint, veil * c.a, dark);
-  float edge = 1.0;
-  if (feather.x > 0.0) edge *= smoothstep(0.0, feather.x, at.x);
-  if (feather.y > 0.0) edge *= smoothstep(1.0, 1.0 - feather.y, at.x);
-  colour = c * alpha * edge;
+  c.rgb = mix(c.rgb * tint, veil * c.a, dark);
+  float side = 1.0;
+  if (feather.x > 0.0) side *= smoothstep(0.0, feather.x, at.x);
+  if (feather.y > 0.0) side *= smoothstep(1.0, 1.0 - feather.y, at.x);
+  colour = c * alpha * side;
 }`;
 
 const CELL_VERTEX = `#version 300 es
@@ -264,6 +297,19 @@ interface Program {
   uniforms: Uniforms;
 }
 
+/** What only some kinds of pictures need. */
+interface Extra {
+  motion?: View["motion"];
+  lights?: Float32Array;
+  slats?: number;
+}
+
+/**
+ * How often the same picture is painted before the stage rests. The browser may hold the very last
+ * picture back, so it gets a few more.
+ */
+const REPEATS = 4;
+
 const WHITE = [1, 1, 1] as const;
 const NO_SHADE = [0, 0, 0] as const;
 export const NIGHT = [0.027, 0.039, 0.059] as const;
@@ -272,7 +318,8 @@ export const DAY = [0.965, 0.945, 0.91] as const;
 /**
  * Paints everything that is a picture: films, stills, the train window, the pixels and the points
  * of light. One canvas and a handful of rectangles per frame, so even a small graphics chip keeps
- * up with the screen. Coordinates are CSS pixels of the window.
+ * up with the screen. Everything between `begin` and `finish` is collected first: a picture that
+ * looks like the one before costs nothing. Coordinates are CSS pixels of the window.
  */
 export class Stage {
   readonly gl: WebGL2RenderingContext;
@@ -294,6 +341,11 @@ export class Stage {
   private readonly blank: Picture;
   private readonly textures: Textures;
   private readonly projector: Projector;
+  private steps: (() => void)[] = [];
+  /** Every number that makes up this picture, and the same for the picture before. */
+  private marks: number[] = [];
+  private before: number[] = [];
+  private repeats = 0;
   private pointSets: { array: WebGLVertexArrayObject; count: number }[] = [];
 
   constructor(
@@ -322,7 +374,7 @@ export class Stage {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    this.blank = { width: 1, height: 1, planes: [this.textures.plane(1, 1, gl.RGBA8)] };
+    this.blank = { id: 0, width: 1, height: 1, planes: [this.textures.plane(1, 1, gl.RGBA8)] };
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.clearColor(0.043, 0.07, 0.11, 1);
@@ -334,14 +386,34 @@ export class Stage {
     this.ratio = ratio;
     this.canvas.width = Math.round(width * ratio);
     this.canvas.height = Math.round(height * ratio);
+    // A canvas is empty after that.
+    this.before.length = 0;
   }
 
   begin() {
-    const { gl } = this;
     this.complete = true;
     this.off = 0;
-    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+
+  /** Paints what has been collected, unless it stands on the canvas already. */
+  finish() {
+    const { gl, steps, marks, before } = this;
+    const same = marks.length === before.length && marks.every((mark, at) => mark === before[at]);
+    this.repeats = same ? this.repeats + 1 : 0;
+    if (this.repeats < REPEATS) {
+      gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      for (const step of steps) step();
+    }
+    this.before = marks;
+    this.marks = before;
+    this.marks.length = 0;
+    steps.length = 0;
+  }
+
+  private add(step: () => void, ...marks: number[]) {
+    this.steps.push(step);
+    this.marks.push(marks.length, ...marks);
   }
 
   /** The picture in 16:9 that always covers the window. */
@@ -400,7 +472,9 @@ export class Stage {
       strip.width = box.width * share;
       strip.x = box.x + (box.width - strip.width) / 2;
     }
-    this.draw(1, shot.a, shot.b, shot.mix, look.part ?? [0, 0, 1, 1], strip, look, shot.motion);
+    this.draw(1, shot.a, shot.b, shot.mix, look.part ?? [0, 0, 1, 1], strip, look, {
+      motion: shot.motion,
+    });
     return true;
   }
 
@@ -432,16 +506,9 @@ export class Stage {
       return a ? this.picture(name, box, look) : b ? this.picture(other, box, look) : false;
     }
     const crop = this.crop(a, box, look);
-    const { gl } = this;
-    if ("lights" in how) {
-      gl.useProgram(this.plate.program);
-      gl.uniform1fv(this.plate.uniforms["lights[0]"]!, how.lights);
-      this.draw(2, a, b, 0, crop, box, look);
-    } else if ("slats" in how) {
-      gl.useProgram(this.plate.program);
-      gl.uniform1f(this.plate.uniforms.slats!, how.slats);
-      this.draw(3, a, b, 0, crop, box, look);
-    } else this.draw(1, a, b, how.blend, crop, box, look);
+    if ("lights" in how) this.draw(2, a, b, 0, crop, box, look, how);
+    else if ("slats" in how) this.draw(3, a, b, 0, crop, box, look, how);
+    else this.draw(1, a, b, how.blend, crop, box, look);
     return true;
   }
 
@@ -449,15 +516,46 @@ export class Stage {
     return this.pictures.get(name) ?? null;
   }
 
-  /** A picture without background: colours in its upper half, opacity in the lower one. */
-  cutOut(name: string, box: Box, look: Look = {}) {
+  /**
+   * A picture without background: colours in its upper half, opacity in the lower one. `hole` is a
+   * part in which there is nothing to see, as shares of the picture; it is left out.
+   */
+  cutOut(
+    name: string,
+    box: Box,
+    look: Look = {},
+    hole?: readonly [left: number, top: number, right: number, bottom: number],
+  ) {
     const picture = this.pictures.get(name);
     if (!picture) {
       this.fetch(name);
       this.complete = false;
       return;
     }
-    this.draw(5, picture, null, 0, [0, 0, 1, 1], box, look);
+    if (!hole) return this.draw(5, picture, null, 0, [0, 0, 1, 1], box, look);
+    // Whole points, so that the four parts around the hole meet without a seam.
+    const whole = (value: number) => Math.round(value * this.ratio) / this.ratio;
+    const right = box.x + box.width;
+    const bottom = box.y + box.height;
+    const x0 = whole(box.x + box.width * hole[0]);
+    const y0 = whole(box.y + box.height * hole[1]);
+    const x1 = whole(box.x + box.width * hole[2]);
+    const y1 = whole(box.y + box.height * hole[3]);
+    for (const [a, b, c, d] of [
+      [box.x, box.y, right, y0],
+      [box.x, y1, right, bottom],
+      [box.x, y0, x0, y1],
+      [x1, y0, right, y1],
+    ] as const) {
+      const part = { x: a, y: b, width: c - a, height: d - b };
+      const crop = [
+        (a - box.x) / box.width,
+        (b - box.y) / box.height,
+        part.width / box.width,
+        part.height / box.height,
+      ] as const;
+      this.draw(5, picture, null, 0, crop, part, look);
+    }
   }
 
   /** A cut-out around a point, with the given height. */
@@ -469,7 +567,9 @@ export class Stage {
 
   /** Only the shade, over everything that has been painted so far. */
   veil(shade: readonly [number, number, number], colour: readonly [number, number, number]) {
-    const box = { x: 0, y: 0, width: this.width, height: this.height };
+    // The shade at the top ends after a bit more than a quarter of the window.
+    const height = shade[1] || shade[2] ? this.height : this.height * 0.28;
+    const box = { x: 0, y: 0, width: this.width, height };
     this.draw(4, this.blank, null, 0, [0, 0, 1, 1], box, { shade, veil: colour });
   }
 
@@ -496,26 +596,36 @@ export class Stage {
     if (!a) return;
     const b = (other && this.pictures.get(other)) || a;
     const u = cell.uniforms;
-    gl.useProgram(cell.program);
-    gl.bindVertexArray(this.corners);
-    this.bind(u, a, b);
-    gl.uniform1f(u.blend!, b === a ? 0 : blend);
-    gl.uniform4f(u.box!, box.x, box.y, box.width, box.height);
-    gl.uniform4f(u.crop!, ...this.crop(a, box, look));
+    const mixed = b === a ? 0 : blend;
+    const crop = this.crop(a, box, look);
     const columns = Math.ceil(box.width / field.size);
     const rows = Math.ceil(box.height / field.size);
-    gl.uniform2f(u.cells!, columns, rows);
-    gl.uniform2f(u.view!, this.width, this.height);
-    const { region } = field;
-    gl.uniform4f(u.region!, region.x, region.y, region.width, region.height);
-    gl.uniform2f(u.pointer!, ...field.pointer);
-    gl.uniform1f(u.reach!, 170);
-    gl.uniform1f(u.strength!, field.strength);
-    gl.uniform1f(u.open!, field.open);
-    gl.uniform1f(u.leftShade!, look.shade?.[2] ?? 0);
-    this.clip(look.clip);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, columns * rows);
-    this.clip();
+    const { region, pointer, strength, open } = field;
+    const left = look.shade?.[2] ?? 0;
+    const { clip } = look;
+    this.add(
+      () => {
+        gl.useProgram(cell.program);
+        gl.bindVertexArray(this.corners);
+        this.bind(u, a, b);
+        gl.uniform1f(u.blend!, mixed);
+        gl.uniform4f(u.box!, box.x, box.y, box.width, box.height);
+        gl.uniform4f(u.crop!, ...crop);
+        gl.uniform2f(u.cells!, columns, rows);
+        gl.uniform2f(u.view!, this.width, this.height);
+        gl.uniform4f(u.region!, region.x, region.y, region.width, region.height);
+        gl.uniform2f(u.pointer!, ...pointer);
+        gl.uniform1f(u.reach!, 170);
+        gl.uniform1f(u.strength!, strength);
+        gl.uniform1f(u.open!, open);
+        gl.uniform1f(u.leftShade!, left);
+        this.clip(clip);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, columns * rows);
+        this.clip();
+      },
+      ...[a.id, b.id, mixed, box.x, box.y, box.width, box.height, ...crop, columns, rows],
+      ...[region.x, region.y, region.width, region.height, ...pointer, strength, open, left],
+    );
   }
 
   /** Figures made of points: neighbouring figures are kept as one buffer with start and end. */
@@ -547,15 +657,20 @@ export class Stage {
     const index = Math.min(Math.floor(way), this.pointSets.length - 1);
     const set = this.pointSets[index];
     if (!set || alpha <= 0) return;
-    gl.useProgram(point.program);
-    gl.bindVertexArray(set.array);
-    gl.uniform2f(point.uniforms.view!, this.width, this.height);
-    // Every figure stands still for a while before it breaks up again.
-    gl.uniform1f(point.uniforms.part!, Math.min(1, Math.max(0, (way - index - 0.22) / 0.56)));
-    gl.uniform1f(point.uniforms.size!, this.width < 800 ? 3 : 4.6);
-    gl.uniform1f(point.uniforms.ratio!, this.ratio);
-    gl.uniform1f(point.uniforms.alpha!, alpha);
-    gl.drawArrays(gl.POINTS, 0, set.count);
+    this.add(
+      () => {
+        gl.useProgram(point.program);
+        gl.bindVertexArray(set.array);
+        gl.uniform2f(point.uniforms.view!, this.width, this.height);
+        // Every figure stands still for a while before it breaks up again.
+        gl.uniform1f(point.uniforms.part!, Math.min(1, Math.max(0, (way - index - 0.22) / 0.56)));
+        gl.uniform1f(point.uniforms.size!, this.width < 800 ? 3 : 4.6);
+        gl.uniform1f(point.uniforms.ratio!, this.ratio);
+        gl.uniform1f(point.uniforms.alpha!, alpha);
+        gl.drawArrays(gl.POINTS, 0, set.count);
+      },
+      ...[way, alpha, set.count],
+    );
   }
 
   private reel(name: string): Reel | undefined {
@@ -612,6 +727,7 @@ export class Stage {
     this.pictures.delete("");
     this.setPoints([new Float32Array(4), new Float32Array(4)]);
     this.points(0.5, 1);
+    this.finish();
     gl.flush();
   }
 
@@ -663,40 +779,55 @@ export class Stage {
     crop: readonly [number, number, number, number],
     box: Box,
     look: Look,
-    motion: View["motion"] = null,
+    { motion, lights, slats = 0 }: Extra = {},
   ) {
     const alpha = look.alpha ?? 1;
     if (alpha <= 0.002) return;
     const { gl, plate } = this;
     const u = plate.uniforms;
-    gl.useProgram(plate.program);
-    gl.bindVertexArray(this.corners);
-    this.bind(u, first, second ?? first);
-    gl.uniform1i(u.kind!, kind);
-    gl.uniform1i(u.motion!, 6);
-    gl.uniform2f(u.drift!, motion?.x ?? 0, motion?.y ?? 0);
-    gl.activeTexture(gl.TEXTURE6);
-    gl.bindTexture(gl.TEXTURE_2D, motion?.map ?? this.blank.planes[0]!);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.uniform1f(u.blend!, blend);
-    gl.uniform4f(u.box!, box.x, box.y, box.width, box.height);
-    gl.uniform4f(u.crop!, ...crop);
-    gl.uniform2f(u.view!, this.width, this.height);
-    gl.uniform1f(u.turn!, look.turn ?? 0);
+    const { turn = 0, dim = 0, tint = WHITE, shade = NO_SHADE, veil = NIGHT, clip } = look;
+    const feather = look.feather ?? ([0, 0] as const);
+    const blur = (look.blur ?? 0) * crop[2];
+    const other = second ?? first;
     // A film that is shown larger than it is gets a little of its sharpness back.
     const larger = (box.width * this.ratio * crop[2]) / first.width;
-    gl.uniform1f(u.crisp!, first.planes.length === 3 ? Math.min(0.34, (larger - 0.8) * 0.5) : 0);
-    gl.uniform2f(u.grain!, 1 / first.width, 1 / first.height);
-    gl.uniform1f(u.alpha!, alpha);
-    gl.uniform1f(u.dim!, look.dim ?? 0);
-    gl.uniform1f(u.blur!, (look.blur ?? 0) * crop[2]);
-    gl.uniform3f(u.tint!, ...(look.tint ?? WHITE));
-    gl.uniform3f(u.shade!, ...(look.shade ?? NO_SHADE));
-    gl.uniform3f(u.veil!, ...(look.veil ?? NIGHT));
-    gl.uniform2f(u.feather!, ...(look.feather ?? ([0, 0] as const)));
-    this.clip(look.clip);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    if (look.clip) this.clip();
+    const crisp = first.planes.length === 3 ? Math.min(0.34, (larger - 0.8) * 0.5) : 0;
+    this.add(
+      () => {
+        gl.useProgram(plate.program);
+        gl.bindVertexArray(this.corners);
+        this.bind(u, first, other);
+        gl.uniform1i(u.kind!, kind);
+        gl.uniform1i(u.motion!, 6);
+        gl.uniform2f(u.drift!, motion?.x ?? 0, motion?.y ?? 0);
+        gl.activeTexture(gl.TEXTURE6);
+        gl.bindTexture(gl.TEXTURE_2D, motion?.map ?? this.blank.planes[0]!);
+        gl.activeTexture(gl.TEXTURE0);
+        if (lights) gl.uniform1fv(u["lights[0]"]!, lights);
+        gl.uniform1f(u.slats!, slats);
+        gl.uniform1f(u.blend!, blend);
+        gl.uniform4f(u.box!, box.x, box.y, box.width, box.height);
+        gl.uniform4f(u.crop!, ...crop);
+        gl.uniform2f(u.view!, this.width, this.height);
+        gl.uniform1f(u.turn!, turn);
+        gl.uniform1f(u.crisp!, crisp);
+        gl.uniform2f(u.grain!, 1 / first.width, 1 / first.height);
+        gl.uniform1f(u.alpha!, alpha);
+        gl.uniform1f(u.dim!, dim);
+        gl.uniform1f(u.blur!, blur);
+        gl.uniform3f(u.tint!, ...tint);
+        gl.uniform3f(u.shade!, ...shade);
+        gl.uniform3f(u.veil!, ...veil);
+        gl.uniform2f(u.feather!, ...feather);
+        this.clip(clip);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        if (clip) this.clip();
+      },
+      ...[kind, first.id, other.id, blend, alpha, dim, blur, turn, slats, crisp],
+      ...[...crop, box.x, box.y, box.width, box.height, ...tint, ...shade, ...veil, ...feather],
+      ...(clip ? [clip.x, clip.y, clip.width, clip.height] : []),
+      ...(lights ?? []),
+    );
   }
 
   private build(vertex: string, fragment: string, inputs: string[]): Program {

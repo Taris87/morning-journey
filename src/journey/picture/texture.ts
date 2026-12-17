@@ -4,6 +4,8 @@
  * of finished colours, and the shader mixes them while drawing.
  */
 export interface Picture {
+  /** Changes with everything that is written into the picture. */
+  id: number;
   width: number;
   height: number;
   /** One texture with finished colours, or brightness and the two colours. */
@@ -12,6 +14,7 @@ export interface Picture {
 
 export class Textures {
   private readonly buffers: Uint8Array<ArrayBuffer>[] = [];
+  private written = 0;
 
   constructor(private readonly gl: WebGL2RenderingContext) {}
 
@@ -65,7 +68,7 @@ export class Textures {
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, frame);
       frame.close();
-      return { width, height, planes: [texture] };
+      return { id: (this.written += 1), width, height, planes: [texture] };
     }
     const [w, h] = [width >> 1, height >> 1];
     const size = width * height + 2 * w * h;
@@ -85,6 +88,7 @@ export class Textures {
       fits && old.planes.length === 3
         ? old
         : {
+            id: 0,
             width,
             height,
             planes: [
@@ -93,6 +97,7 @@ export class Textures {
               this.plane(w, h, gl.R8),
             ],
           };
+    picture.id = this.written += 1;
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     picture.planes.forEach((texture, index) => {
       gl.bindTexture(gl.TEXTURE_2D, texture);

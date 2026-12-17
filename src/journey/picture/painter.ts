@@ -231,6 +231,7 @@ export class Painter {
       this.leapt = 0;
       stage.begin();
       scene?.paint(stage, p, mood);
+      stage.finish();
       if (this.off.length < 4000) this.off.push(stage.off);
       if (stage.complete) {
         this.since = 0;

@@ -55,6 +55,14 @@ const scaled = (box: Box, scale: number, stage: Stage): Box => {
 const TOP = 0.5;
 const PLAIN: Look = { shade: [TOP, 0.3, 0] };
 
+/**
+ * A film at rest: the sharp still of the same view fades in over it and then stands alone.
+ */
+function settle(stage: Stage, film: string, t: number, still: string, look: Look, alpha: number) {
+  if (alpha < 1 || !stage.sizeOf(still)) stage.film(film, t, stage.cover, look);
+  stage.picture(still, stage.cover, { ...look, alpha });
+}
+
 /** A film that simply follows the scrolling. */
 const leg = (name: string, from = 0, to = 1): Scene => ({
   films: [[name, from, to]],
@@ -70,8 +78,7 @@ function paintTyre(stage: Stage, p: number, mood: Mood) {
   const rise = up(p, 0.07, 0.25) - up(p, 0.9, 0.99);
   const apart = up(p, 0.28, 0.46) - up(p, 0.8, 0.9);
   const dim = rise * 0.76;
-  stage.film("press", 1, cover, { shade: [TOP, 0.3, 0], dim });
-  stage.picture("press", cover, { shade: [TOP, 0.3, 0], dim, alpha: way(p, 0, 0.03) });
+  settle(stage, "press", 1, "press", { shade: [TOP, 0.3, 0], dim }, way(p, 0, 0.03));
   if (rise <= 0) return;
   const tall = mood.phone ? height * 0.2 : Math.min(height * 0.37, width * 0.26);
   const fromX = cover.x + cover.width * 0.415;
@@ -153,6 +160,9 @@ export const openAt = (s: number) => up(s, 0.23, 0.36) - up(s, 0.68, 0.78);
 /** The window is a little closer on wide screens; on others its frame stays in view. */
 const closeness = (stage: Stage) => clamp((stage.width * 1.2) / stage.cover.width, 1, 1.13);
 
+/** The clear part of the train window, as shares of the picture of the carriage. */
+const PANE = [0.138, 0.234, 0.865, 0.783] as const;
+
 export function carriage(stage: Stage) {
   const frame = scaled(stage.cover, closeness(stage), stage);
   return {
@@ -213,7 +223,7 @@ function paintTrain(stage: Stage, p: number, mood: Mood) {
         { dim: 1, alpha: mix(0.95, 0.5, blur / 0.16), feather: [0.4, 0.4], clip },
       );
     }
-  if (!mood.phone) stage.cutOut("train", frame);
+  if (!mood.phone) stage.cutOut("train", frame, {}, PANE);
   stage.veil([TOP, 0, 0], NIGHT);
 }
 
@@ -429,8 +439,7 @@ export const SCENES: Record<string, Scene> = {
     pictures: ["board", "platform"],
     paint: (stage, p, mood) => {
       if (mood.phone) return turnToBoard(stage, 1);
-      stage.film("board", 1, stage.cover, PLAIN);
-      stage.picture("board", stage.cover, { ...PLAIN, alpha: way(p, 0, 0.04) - way(p, 0.96, 1) });
+      settle(stage, "board", 1, "board", PLAIN, way(p, 0, 0.04) - way(p, 0.96, 1));
     },
   },
   "to-train": {
@@ -538,8 +547,7 @@ export const SCENES: Record<string, Scene> = {
         dim: (mood.phone ? 0.5 : 0.3) * up(p, 0.15, 0.5),
         veil: DAY,
       };
-      stage.film("table", 1, stage.cover, look);
-      stage.picture("table", stage.cover, { ...look, alpha: way(p, 0, 0.1) });
+      settle(stage, "table", 1, "table", look, way(p, 0, 0.1));
     },
   },
 };
