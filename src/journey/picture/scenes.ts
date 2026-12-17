@@ -9,7 +9,7 @@ export interface Mood {
   dark: number;
   /** Light of the 60 windows and the 4 shops of the facade. */
   lights: Float32Array;
-  /** Where the screenshots of the projects stand, in CSS pixels. */
+  /** Where the screenshots of the projects, the board and the facade stand, in CSS pixels. */
   slots: Partial<Record<string, Box>>;
   pointer: readonly [number, number];
   /** 1 while the pointer is over the train window. */
@@ -17,6 +17,8 @@ export interface Mood {
   /** Way of the scrolling during this frame, as a share of the current track. */
   step: number;
   phone: boolean;
+  /** Taller than wide, like phones and tablets held upright. */
+  upright: boolean;
 }
 
 export interface Scene {
@@ -25,7 +27,6 @@ export interface Scene {
   pictures?: readonly string[];
   /** Pictures that only a part of a long scene needs, the most important ones first. */
   part?: (p: number) => string[];
-  bright?: boolean;
   paint: (stage: Stage, p: number, mood: Mood) => void;
 }
 
@@ -54,13 +55,15 @@ const scaled = (box: Box, scale: number, stage: Stage): Box => {
 
 const TOP = 0.5;
 const PLAIN: Look = { shade: [TOP, 0.3, 0] };
+/** In the bright rooms the words are dark, so the shade is light. */
+const BRIGHT: Look = { shade: [0.75, 0, 0], veil: DAY };
 
 /**
  * A film at rest: the sharp still of the same view fades in over it and then stands alone.
  */
-function settle(stage: Stage, film: string, t: number, still: string, look: Look, alpha: number) {
-  if (alpha < 1 || !stage.sizeOf(still)) stage.film(film, t, stage.cover, look);
-  stage.picture(still, stage.cover, { ...look, alpha });
+function settle(stage: Stage, name: string, box: Box, look: Look, alpha: number) {
+  if (alpha < 1 || !stage.sizeOf(name)) stage.film(name, 1, box, look);
+  stage.picture(name, box, { ...look, alpha });
 }
 
 /** A film that simply follows the scrolling. */
@@ -73,30 +76,37 @@ const leg = (name: string, from = 0, to = 1): Scene => ({
 
 const TYRE = ["tyre-bead", "tyre-carcass", "tyre-belt", "tyre-tread"] as const;
 
+/**
+ * The tyre in the press rises, turns upright and comes to the middle of the picture on film. There
+ * a cut-out of the same tyre takes its place and falls into its four layers. At the end it closes
+ * again and goes back into the press.
+ */
 function paintTyre(stage: Stage, p: number, mood: Mood) {
   const { width, height, cover } = stage;
-  const rise = up(p, 0.07, 0.25) - up(p, 0.9, 0.99);
-  const apart = up(p, 0.28, 0.46) - up(p, 0.8, 0.9);
-  const dim = rise * 0.76;
-  settle(stage, "press", 1, "press", { shade: [TOP, 0.3, 0], dim }, way(p, 0, 0.03));
-  if (rise <= 0) return;
-  const tall = mood.phone ? height * 0.2 : Math.min(height * 0.37, width * 0.26);
-  const fromX = cover.x + cover.width * 0.415;
-  const fromY = cover.y + cover.height * 0.69;
+  const flown = way(p, 0.02, 0.3) - way(p, 0.82, 0.98);
+  const apart = up(p, 0.34, 0.46) - up(p, 0.69, 0.79);
+  const alone = way(p, 0.315, 0.335) - way(p, 0.79, 0.805);
+  const look = { ...PLAIN, dim: 0.76 * (up(p, 0.32, 0.42) - up(p, 0.71, 0.79)) };
+  const film = way(p, 0, 0.02) - way(p, 0.98, 1);
+  if (film < 1) stage.film("press", 1, cover, PLAIN);
+  if (alone < 1) stage.film("rise", flown, cover, { ...look, alpha: film });
+  stage.picture("press-empty", cover, { ...look, alpha: alone });
+  const closed = way(p, 0.3, 0.315) - way(p, 0.805, 0.82);
+  if (closed <= 0) return;
+  // In the film the tyre ends up with this height, exactly in the middle.
+  const whole = cover.height * 0.46;
+  const tall = mood.phone ? height * 0.18 : Math.min(height * 0.37, width * 0.26);
   // The tread lies in front as long as the tyre is closed.
   for (let i = 0; i < 4; i += 1) {
-    const x = mood.phone
-      ? width / 2 + ((i % 2) - 0.5) * width * 0.46 * apart
-      : width / 2 + (i - 1.5) * width * 0.225 * apart;
-    const y = mood.phone
-      ? height * 0.53 + (Math.floor(i / 2) - 0.5) * height * 0.33 * apart
-      : height * 0.49;
-    const size = tall * mix(0.3, 1, rise);
-    const cx = mix(fromX, x, rise);
-    const cy = mix(fromY, y, rise);
-    stage.sprite(TYRE[i]!, cx, cy, size, {
-      alpha: clamp(rise * 4 - 0.3) * (i === 3 ? 1 : clamp(apart * 6)),
-    });
+    const x = mood.phone ? ((i % 2) - 0.5) * 0.46 : (i - 1.5) * 0.225;
+    const y = mood.phone ? 0.055 + (Math.floor(i / 2) - 0.5) * 0.31 : -0.01;
+    stage.sprite(
+      TYRE[i]!,
+      width * (0.5 + x * apart),
+      height * (0.5 + y * apart),
+      mix(whole, tall, apart),
+      { alpha: closed * (i === 3 ? 1 : clamp(apart * 6)) },
+    );
   }
 }
 
@@ -292,23 +302,40 @@ const SHOPS = [0.094, 0.256, 0.743, 0.905];
 /** Where the camera stops: scroll positions of the four shops and of the whole front. */
 export const CITY = { shops: [0.1, 0.2, 0.3, 0.4], end: 0.5, front: 0.56, leave: 0.95 } as const;
 
-/** The facade fills the whole window; beyond its edges the rows of windows go on mirrored. */
-function facade(stage: Stage, left: number, width: number, bottom: number): [Box, Look["part"]] {
-  const height = (width * 9) / 16;
-  return [
-    { x: 0, y: 0, width: stage.width, height: stage.height },
-    [-left / width, (height - bottom) / height, stage.width / width, stage.height / height],
+/** Height of the taller facade for phones, counted in heights of the other one. */
+const TALL = 1.4104;
+
+/** The facade fills the window; beyond its edges the windows go on mirrored, and the street drawn out. */
+function paintFacade(stage: Stage, p: number, mood: Mood) {
+  const { left, width, bottom } = facadeView(stage, p, mood);
+  const tall = mood.phone;
+  const size = (width * 9) / 16;
+  const add = tall ? TALL - 1 : 0;
+  const part = (from: number, share: number): Look["part"] => [
+    -left / width,
+    (from + add) / (1 + add),
+    stage.width / width,
+    share / (1 + add),
   ];
+  const draw = (y: number, height: number, from: number, share: number) =>
+    stage.pair(
+      "facade",
+      "facade-lit",
+      { lights: mood.lights, tall },
+      { x: 0, y, width: stage.width, height },
+      { part: part(from, share), shade: [TOP, 0.2, 0] },
+    );
+  const end = Math.min(stage.height, bottom);
+  draw(0, end, 1 - bottom / size, end / size);
+  if (end < stage.height) draw(end - 1, stage.height - end + 1, 0.985, 0.014);
 }
 
-export function facadeView(stage: Stage, p: number, phone: boolean) {
+export function facadeView(stage: Stage, p: number, { phone, slots }: Mood) {
   const { width, height, cover } = stage;
   const whole = { left: cover.x, width: cover.width, bottom: cover.y + cover.height };
-  // The same size as the list of names in front of it (.j-front).
-  const front = Math.min(width, ((height - 66) * 16) / 9);
-  const fit = phone
-    ? { left: -width * 0.65, width: width * 2.3, bottom: height }
-    : { left: (width - front) / 2, width: front, bottom: height };
+  // Exactly behind the names that stand in its windows (.j-front).
+  const front = slots.facade ?? { ...whole, x: whole.left, y: cover.y, height: cover.height };
+  const fit = { left: front.x, width: front.width, bottom: front.y + front.height };
   const shop = (index: number) => {
     const wide = phone ? width * 2.9 : width * 2.05;
     const aim = phone ? 0.5 : index < 2 ? 0.26 : 0.74;
@@ -359,11 +386,11 @@ function cabin(stage: Stage, name: string, t: number, fit: number, phone: boolea
   if (box.y > 0.5) {
     const ceiling = { ...box, y: 0, height: box.y + box.height * 0.012 };
     const bottom = box.y + box.height * 0.972;
-    stage.film(name, t, ceiling, { ...PLAIN, part: [0, 0, 1, 0.012] });
-    stage.film(name, t, box, PLAIN);
+    stage.film(name, t, ceiling, { ...BRIGHT, part: [0, 0, 1, 0.012] });
+    stage.film(name, t, box, BRIGHT);
     const floor = { ...box, y: bottom, height: height - bottom };
-    stage.film(name, t, floor, { ...PLAIN, part: [0, 0.972, 1, 0.028] });
-  } else stage.film(name, t, box, PLAIN);
+    stage.film(name, t, floor, { ...BRIGHT, part: [0, 0.972, 1, 0.028] });
+  } else stage.film(name, t, box, BRIGHT);
 }
 
 /* ---- 08:52 the door ---- */
@@ -375,15 +402,38 @@ export function doorBox(stage: Stage, phone: boolean): Box {
   return { x: 0, y: (height - (wide * 9) / 16) / 2, width: wide, height: (wide * 9) / 16 };
 }
 
-const BRIGHT: Look = { shade: [0.75, 0, 0], veil: DAY };
-
 /* ---- all scenes in their order ---- */
 
-/** On a small screen the camera only turns to the board: it fills the width from where it hangs. */
-function turnToBoard(stage: Stage, t: number) {
-  const { cover } = stage;
-  const x = mix(cover.x, stage.width / 2 - cover.width * 0.7255, t);
-  stage.picture("platform", { ...cover, x }, PLAIN);
+/** The flaps of the board in the still of the platform and at the end of the film, as shares. */
+const FLAPS = {
+  platform: { x: 0.61504, y: 0.24389, width: 0.23242 },
+  board: { x: 0.27183, y: 0.26076, width: 0.4595 },
+} as const;
+
+/** Place of a picture in which the flaps lie exactly behind the letters of the page. */
+function behindLetters(stage: Stage, { slots }: Mood, picture: keyof typeof FLAPS): Box {
+  const flaps = FLAPS[picture];
+  const { board } = slots;
+  if (!board) return stage.cover;
+  const width = board.width / flaps.width;
+  const height = (width * 9) / 16;
+  return { x: board.x - flaps.x * width, y: board.y - flaps.y * height, width, height };
+}
+
+/**
+ * On an upright screen the camera only turns to the board, until it fills the width. On the way the
+ * flaps that stood open fall shut.
+ */
+function turnToBoard(stage: Stage, t: number, mood: Mood) {
+  const box = between(stage.cover, behindLetters(stage, mood, "platform"), t);
+  const look = { ...PLAIN, dim: 0.24 * t };
+  stage.pair("platform", "platform-shut", { blend: up(t, 0.4, 0.85) }, box, look);
+}
+
+/** On a wide screen the film goes up to the board. */
+function goToBoard(stage: Stage, t: number, mood: Mood) {
+  const box = between(stage.cover, behindLetters(stage, mood, "board"), up(t, 0.6, 1));
+  stage.film("board", t, box, PLAIN);
 }
 
 export const SCENES: Record<string, Scene> = {
@@ -393,12 +443,14 @@ export const SCENES: Record<string, Scene> = {
     paint: (stage, p, mood) =>
       stage.pair("hall-dark", "hall", { blend: mood.lit }, stage.cover, {
         shade: [TOP, 0.42, (mood.phone ? 0 : 0.5) * (1 - way(p, 0.5, 0.9))],
+        // On a phone the words stand right in front of the lamps and the gate.
+        dim: mood.phone ? 0.42 * mood.lit * (1 - way(p, 0.5, 0.9)) : 0,
       }),
   },
   "to-press": leg("press"),
   presse: {
-    films: [["press", 1, 1]],
-    pictures: ["press", ...TYRE],
+    films: [["rise", 0, 0]],
+    pictures: ["press-empty", ...TYRE],
     paint: paintTyre,
   },
   "to-gate": {
@@ -428,18 +480,20 @@ export const SCENES: Record<string, Scene> = {
   "to-platform": leg("platform", 0, 0.96),
   "to-board": {
     films: [["board", 0.02, 1]],
-    pictures: ["platform"],
+    pictures: ["platform", "platform-shut"],
     paint: (stage, p, mood) => {
-      if (mood.phone) return turnToBoard(stage, up(p, 0.05, 0.95));
-      stage.film("board", way(p, 0.015, 0.985), stage.cover, PLAIN);
+      if (mood.upright) return turnToBoard(stage, up(p, 0.02, 0.95), mood);
+      goToBoard(stage, way(p, 0.015, 0.985), mood);
     },
   },
   bahnsteig: {
     films: [["board", 1, 1]],
-    pictures: ["board", "platform"],
+    pictures: ["board", "platform", "platform-shut"],
     paint: (stage, p, mood) => {
-      if (mood.phone) return turnToBoard(stage, 1);
-      settle(stage, "board", 1, "board", PLAIN, way(p, 0, 0.04) - way(p, 0.96, 1));
+      if (mood.upright) return turnToBoard(stage, 1, mood);
+      const sharp = way(p, 0, 0.04) - way(p, 0.96, 1);
+      if (sharp < 1) goToBoard(stage, 1, mood);
+      stage.picture("board", behindLetters(stage, mood, "board"), { ...PLAIN, alpha: sharp });
     },
   },
   "to-train": {
@@ -447,12 +501,12 @@ export const SCENES: Record<string, Scene> = {
       ["board", 1, 0],
       ["boarding", 0, 1],
     ],
-    pictures: ["platform"],
+    pictures: ["platform", "platform-shut"],
     paint: (stage, p, mood) => {
       const back = 0.27;
       if (p < back) {
-        if (mood.phone) turnToBoard(stage, 1 - up(p, 0.01, back));
-        else stage.film("board", 1 - way(p, 0.01, back), stage.cover, PLAIN);
+        if (mood.upright) turnToBoard(stage, 1 - up(p, 0.01, back), mood);
+        else goToBoard(stage, 1 - way(p, 0.01, back), mood);
         if (p > back * 0.6) stage.warm("boarding", 0);
         return;
       }
@@ -487,14 +541,7 @@ export const SCENES: Record<string, Scene> = {
   stadt: {
     films: [["city", 1, 1]],
     pictures: ["facade", "facade-lit"],
-    paint: (stage, p, mood) => {
-      const view = facadeView(stage, p, mood.phone);
-      const [box, part] = facade(stage, view.left, view.width, view.bottom);
-      stage.pair("facade", "facade-lit", { lights: mood.lights }, box, {
-        part,
-        shade: [TOP, 0.2, 0],
-      });
-    },
+    paint: paintFacade,
   },
   "to-lift": {
     films: [
@@ -504,7 +551,12 @@ export const SCENES: Record<string, Scene> = {
     paint: (stage, p, mood) => {
       const change = 0.64;
       if (p < change) {
-        stage.film("entrance", way(p, 0.01, change), stage.cover, PLAIN);
+        // Outside it is still dark, inside it is bright; the words change in between (data-dawn).
+        const out = 1 - up(p, 0.26, 0.37);
+        const look: Look = out
+          ? { shade: [TOP * out, 0.3 * out, 0] }
+          : { ...BRIGHT, shade: [0.75 * up(p, 0.37, 0.5), 0, 0] };
+        stage.film("entrance", way(p, 0.01, change), stage.cover, look);
         if (p > change * 0.7) stage.warm("cabin", 0);
       } else cabin(stage, "cabin", way(p, change, 0.985), up(p, change + 0.06, 0.98), mood.phone);
     },
@@ -515,39 +567,48 @@ export const SCENES: Record<string, Scene> = {
   },
   "to-door": {
     films: [["corridor", 0, 1]],
-    bright: true,
     paint: (stage, p, mood) => {
       const t = way(p, 0.015, 0.985);
       if (p < 0.3) return cabin(stage, "corridor", t, 1 - up(p, 0.04, 0.3), mood.phone);
-      const box = between(stage.cover, doorBox(stage, mood.phone), up(p, 0.55, 0.97));
-      stage.film("corridor", t, box, BRIGHT);
+      const end = mood.phone ? stage.cover : doorBox(stage, false);
+      stage.film("corridor", t, between(stage.cover, end, up(p, 0.55, 0.97)), BRIGHT);
     },
   },
   tuer: {
     films: [["corridor", 1, 1]],
     pictures: ["door"],
-    bright: true,
-    paint: (stage, p, mood) => stage.picture("door", doorBox(stage, mood.phone), BRIGHT),
+    paint: (stage, p, mood) => {
+      const room = up(p, 0, 0.06) - up(p, 0.8, 0.97);
+      if (!mood.phone) {
+        const look: Look = { ...BRIGHT, shade: [0.75, 0, 0.8 * room] };
+        return void stage.picture("door", doorBox(stage, false), look);
+      }
+      // The picture makes room for the words below it and comes back when they have gone.
+      stage.fill(DAY);
+      stage.picture("door", between(stage.cover, doorBox(stage, true), room), BRIGHT);
+    },
   },
   "to-table": {
     films: [["table", 0, 1]],
-    bright: true,
     paint: (stage, p, mood) => {
-      const box = between(doorBox(stage, mood.phone), stage.cover, up(p, 0.02, 0.55));
+      const start = mood.phone ? stage.cover : doorBox(stage, false);
+      const box = between(start, stage.cover, up(p, 0.02, 0.55));
       stage.film("table", way(p, 0.015, 0.985), box, BRIGHT);
     },
   },
   tisch: {
     films: [["table", 1, 1]],
     pictures: ["table"],
-    bright: true,
     paint: (stage, p, mood) => {
-      const look: Look = {
-        shade: [0.75, 1.25 * up(p, 0.15, 0.55), 0],
-        dim: (mood.phone ? 0.5 : 0.3) * up(p, 0.15, 0.5),
-        veil: DAY,
-      };
-      settle(stage, "table", 1, "table", look, way(p, 0, 0.1));
+      // The table makes room for the words: upwards on a phone, otherwise to the left.
+      const { width, height, cover } = stage;
+      const wide = Math.max(cover.width, width * 1.24);
+      const tall = (wide * 9) / 16;
+      const aside: Box = mood.phone
+        ? { ...cover, y: cover.y - height * 0.3 }
+        : { x: width - wide, y: (height - tall) / 2, width: wide, height: tall };
+      stage.fill(DAY);
+      settle(stage, "table", between(cover, aside, up(p, 0.1, 0.6)), BRIGHT, way(p, 0, 0.1));
     },
   },
 };

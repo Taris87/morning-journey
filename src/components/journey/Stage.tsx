@@ -64,7 +64,8 @@ export function Passage({
   scene: string;
   stops: [from: number, to: number];
   length: number;
-  tone?: "night" | "day";
+  /** A number is the share of the way at which the night turns into day. */
+  tone?: "night" | "day" | number;
 }) {
   return (
     <div
@@ -73,7 +74,8 @@ export function Passage({
       data-track=""
       data-scene={scene}
       data-clock={stops.join(",")}
-      data-tone={tone}
+      data-tone={typeof tone === "number" ? "day" : tone}
+      data-dawn={typeof tone === "number" ? tone : undefined}
       style={{ "--length": length } as CSSProperties}
     >
       <div className="j-stage" />

@@ -216,54 +216,44 @@
       background: none;
     }
 
-    .j-posts {
+    /* Every grade comes flying from the point where the road ends. */
+    .j-marks {
+      --columns: 6;
+
       position: absolute;
       left: 0;
       right: 0;
-      bottom: calc(var(--foot) + 4vh);
+      bottom: calc(var(--foot) + 3vh);
       padding-block: 0;
     }
 
-    .j-stage .j-post[data-on] {
-      opacity: 0.3;
+    .j-marks li {
+      --column: mod(var(--i), var(--columns));
+      --row: round(down, var(--i) / var(--columns), 1);
+      --wide: min(100vw, 1080px);
+
+      transform: translate3d(
+          calc(var(--cover) * -0.05 + var(--wide) * (0.5 - (var(--column) + 0.5) / var(--columns))),
+          calc(-46vh - var(--row) * 70px),
+          0
+        )
+        scale(0.06);
     }
 
-    .j-stage .j-post.on {
-      opacity: 1;
+    .j-stage .j-marks li[data-on] {
+      transition:
+        opacity 0.35s,
+        transform 0.75s var(--swift);
     }
 
-    /* 06:42: exactly on the front of the board that hangs on the platform */
+    .j-marks li.on {
+      transform: none;
+    }
+
+    /* 06:42: the painter puts the flaps of the picture exactly behind this box */
     .j-board {
-      left: calc(50% - var(--cover) * 0.2285);
-      top: calc(50vh - var(--cover) * 0.1355);
-      display: grid;
-      align-content: space-evenly;
-      width: calc(var(--cover) * 0.4613);
-      height: calc(var(--cover) * 0.2755);
-      margin: 0;
-      padding: 0 calc(var(--cover) * 0.012);
-      background: none;
+      top: calc(50vh - var(--cover) * 0.13457);
       transition-duration: 0.25s;
-    }
-
-    .j-board h2 {
-      margin: 0;
-      color: var(--light);
-      font-size: 3.5cqw;
-    }
-
-    .j-board p {
-      margin: 0;
-      font-size: max(13px, 2.1cqw);
-      opacity: 0.9;
-    }
-
-    .j-flaps {
-      font-size: 3.75cqw;
-    }
-
-    .j-flaps i {
-      padding: 1.05cqw 0;
     }
 
     /* 07:02 to 08:02: the window of the train, as the painter shows it */
@@ -405,44 +395,16 @@
     }
 
     .j-skills li {
-      background: none;
-      color: #1c1205;
-      font-size: clamp(9px, 0.72vw, 13.5px);
-      overflow-wrap: normal;
-      font-weight: 680;
       opacity: 0;
+      transform: translate3d(0, -14px, 0) scale(1.25);
       transition:
-        opacity 0.4s,
-        color 0.3s;
-    }
-
-    .j-skills li > span {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      width: max-content;
-      max-width: calc(var(--front) * 0.075);
-      text-wrap: balance;
-      translate: -50% -50%;
-      padding: 3px 5px;
-      background: rgb(255 226 176 / 0.9);
+        opacity 0.3s,
+        transform 0.45s var(--swift);
     }
 
     .j-skills li.on {
       opacity: 1;
-    }
-
-    .j-track[data-state="ui"] .j-skills li:not([data-layers~="ui"]),
-    .j-track[data-state="logic"] .j-skills li:not([data-layers~="logic"]),
-    .j-track[data-state="data"] .j-skills li:not([data-layers~="data"]) {
-      background: none;
-      color: #e3e9f2;
-    }
-
-    .j-track[data-state="ui"] .j-skills li:not([data-layers~="ui"]) > span,
-    .j-track[data-state="logic"] .j-skills li:not([data-layers~="logic"]) > span,
-    .j-track[data-state="data"] .j-skills li:not([data-layers~="data"]) > span {
-      background: rgb(36 46 64 / 0.9);
+      transform: none;
     }
 
     .j-practice {
@@ -502,6 +464,8 @@
       gap: 0.35em;
       width: 11.7%;
       height: 6.4%;
+      border-radius: calc(var(--cabin) * 0.004);
+      background: #0e0d0e;
       color: #ffb45c;
       font-size: calc(var(--cabin) * 0.026);
       font-stretch: 118%;
@@ -666,20 +630,23 @@
       }
     }
 
-    /* 09:00 */
+    /* 09:00: the last words stand on a sheet of their own, the picture makes room for it. */
     .j-table {
       right: 0;
-      bottom: 58px;
-      width: min(50vw, 780px);
+      bottom: 0;
+      width: clamp(440px, 48vw, 800px);
       max-width: none;
       margin: 0;
-      padding: 0 var(--edge) 0 0;
+      padding: 38px var(--edge) 70px 42px;
+      background: var(--day);
     }
 
     .j-foot {
       right: 0;
-      bottom: 6px;
-      padding: 0 var(--edge) 0 0;
+      bottom: 12px;
+      width: clamp(440px, 48vw, 800px);
+      padding: 0 var(--edge) 0 42px;
+      justify-content: flex-start;
     }
   }
 }
@@ -723,7 +690,7 @@
       --column: calc(var(--i) - 2 * var(--line) - 0.5);
       position: absolute;
       left: calc(50% + var(--column) * 46vw);
-      top: calc(53vh + (var(--line) - 0.5) * 33vh + 10vh + 4px);
+      top: calc(55.5vh + (var(--line) - 0.5) * 31vh + 9vh + 4px);
       width: 44vw;
       translate: -50% 0;
     }
@@ -753,43 +720,10 @@
       bottom: 24px;
     }
 
-    .j-posts {
-      bottom: 88px;
-    }
+    .j-marks {
+      --columns: 3;
 
-    /* The board fills the width here; it is the same one that hangs on the platform. */
-    .j-board {
-      left: calc(50vw - var(--cover) * 0.1265);
-      top: calc(50vh - var(--cover) * 0.5625 * 0.287);
-      width: calc(var(--cover) * 0.253);
-      height: calc(var(--cover) * 0.5625 * 0.224);
-      padding: 0 8px;
-      background: #0b0d11;
-    }
-
-    .j-board h2 {
-      font-size: 15px;
-    }
-
-    .j-board p {
-      display: none;
-    }
-
-    .j-board ol {
-      gap: 0;
-    }
-
-    .j-board a {
-      padding: 2px 0;
-    }
-
-    .j-flaps {
-      font-size: 4.3cqw;
-    }
-
-    .j-flaps i {
-      max-width: none;
-      padding: 0.9cqw 0;
+      bottom: 84px;
     }
 
     /* The window becomes a frame in the upper half. */
@@ -849,37 +783,26 @@
       font-size: 10px;
     }
 
+    /* Eight storeys with six windows each; the painter shows the taller house behind them. */
     .j-front {
-      position: static;
-      width: auto;
-      aspect-ratio: auto;
-      translate: none;
-    }
+      --sheet: 142px;
+      --front: min(205vw, calc((100svh - 108px - var(--sheet)) * 1.516));
 
-    .j-skills {
-      inset: 112px 12px auto;
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 4px;
+      top: calc(108px + var(--front) * 0.2229);
+      bottom: auto;
     }
 
     .j-skills li {
-      position: static;
-      width: auto;
-      height: auto;
-      min-height: 4.6svh;
-      padding: 0;
-      font-size: 10.5px;
+      --column: mod(var(--i), 6);
+      --row: round(down, var(--i) / 6, 1);
+
+      left: calc(26.85% + var(--column) * 8.132%);
+      top: calc(-39.63% + var(--row) * 14.71%);
     }
 
-    .j-skills li > span {
-      display: grid;
-      place-items: center;
-      position: static;
-      width: 100%;
-      max-width: none;
-      translate: none;
-      height: 100%;
+    .j-note {
+      padding-inline: 0.32em;
+      font-size: clamp(8.5px, calc(var(--front) * 0.0121), 12px);
     }
 
     .j-practice {
@@ -909,11 +832,64 @@
       left: 12px;
       right: 12px;
       bottom: 12px;
-      padding: 14px 16px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px 14px;
+      padding: 12px 16px;
     }
 
     .j-lit h2 {
-      font-size: 20px;
+      font-size: 19px;
+      line-height: 1.12;
+    }
+
+    .j-lit .j-layers {
+      grid-area: 2 / 1 / auto / -1;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .j-lit .j-liquid {
+      min-height: 44px;
+      padding: 0 16px;
+      font-size: 15px;
+    }
+
+    /* On short screens the pictures get every line they can have. */
+    @media (max-height: 700px) {
+      #presse .j-top p {
+        display: none;
+      }
+
+      .j-tyre li span span {
+        display: none;
+      }
+
+      .j-note {
+        font-stretch: 64%;
+      }
+
+      #presse .j-corner {
+        bottom: 6px;
+      }
+
+      #presse .j-corner .j-liquid {
+        min-height: 42px;
+      }
+
+      .j-front {
+        --sheet: 110px;
+      }
+
+      .j-lit {
+        bottom: 6px;
+        gap: 4px 14px;
+        padding: 5px 14px;
+      }
+
+      .j-lit h2 {
+        font-size: 17px;
+      }
     }
 
     .j-layers button {
@@ -1006,18 +982,66 @@
 
     .j-table {
       left: 0;
-      bottom: 46px;
       width: auto;
-      padding: 0 var(--edge);
+      padding: 22px var(--edge) 56px;
       gap: 12px;
     }
 
     .j-foot {
       left: 0;
-      justify-content: flex-start;
+      bottom: 8px;
+      width: auto;
       padding: 0 var(--edge);
       gap: 2px 18px;
       font-size: 14px;
+    }
+  }
+}
+
+/* Upright screens: the camera turns to the board on the platform, until it fills the width. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (max-width: 799px),
+  (prefers-reduced-motion: no-preference) and (scripting: enabled) and (max-aspect-ratio: 1) {
+  .journey:not([data-plain]) {
+    .j-board {
+      /* The picture is always at least as tall as the window. */
+      --board: max(92vw, 41.33vh);
+
+      left: calc(50% - var(--board) / 2);
+      top: calc(var(--board) * 0.59026);
+      grid-template-rows: repeat(7, minmax(0, 1fr));
+      width: var(--board);
+      height: calc(var(--board) * 0.41817);
+    }
+
+    .j-board h2 .j-flaps {
+      display: none;
+    }
+
+    .j-board-title {
+      left: 4vw;
+      right: 4vw;
+      bottom: calc(100% + var(--board) * 0.1);
+      width: auto;
+      height: auto;
+      clip-path: none;
+      font-size: clamp(21px, 5.6vw, 40px);
+      letter-spacing: -0.02em;
+      line-height: 1.08;
+      text-align: center;
+      text-shadow:
+        0 0 4px rgb(8 12 19 / 0.8),
+        0 0 22px rgb(8 12 19 / 0.95);
+    }
+
+    .j-board ol {
+      grid-row: 1 / -1;
+    }
+
+    /* Down on the dark platform. */
+    .j-board > p {
+      left: 8vw;
+      right: 8vw;
+      top: calc(100svh - var(--board) * 0.59026 - 104px);
     }
   }
 }

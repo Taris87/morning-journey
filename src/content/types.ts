@@ -228,7 +228,8 @@ export interface Dictionary {
       fieldCol: string;
       gradeCol: string;
     };
-    fields: { name: string; grade: string; top: boolean }[];
+    /** `short`: at most three words for narrow places. */
+    fields: { name: string; short: string; grade: string; top: boolean }[];
     tableCaption: string;
     colDocument: string;
     colIssuer: string;

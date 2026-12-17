@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { RIDE, STATIONS, TIMES, getJourney } from "./journey";
+import { de } from "./de";
+import { en } from "./en";
+import { RIDE, STATIONS, TIMES, getJourney, noteFor } from "./journey";
 import { CASES } from "./projects";
 
 /** Paths of all texts, such as "ride.cases.touren.title". */
@@ -44,5 +46,22 @@ describe("journey", () => {
     for (const locale of ["de", "en"] as const)
       for (const id of RIDE)
         expect(getJourney(locale).ride.cases[id].board.length).toBeLessThan(18);
+  });
+
+  it("gives the board a title that fits on its flaps", () => {
+    for (const locale of ["de", "en"] as const)
+      expect(getJourney(locale).board.flaps).toMatch(/^[a-z :]{1,23}$/i);
+  });
+
+  it("has a note for every skill that fits into a window", () => {
+    for (const { skills, credentials } of [de, en]) {
+      const all = skills.groups.flatMap((group) => [...group.items, ...(group.below?.items ?? [])]);
+      const notes = all.map(noteFor);
+      expect(new Set(notes).size).toBe(all.length);
+      for (const note of notes)
+        for (const line of note.split(/[\s\u00ad\u200b-]+/)) expect(line.length).toBeLessThan(11);
+      for (const { short } of credentials.fields)
+        expect(short.split(/\s+/).length).toBeLessThanOrEqual(3);
+    }
   });
 });

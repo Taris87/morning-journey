@@ -36,7 +36,7 @@ export function SceneSwitch({
   );
 }
 
-const COLOURS = ["#c8553d", "#1f6a68", "#dfa52f", "#f1ece2", "#4f3f7c"];
+const COLOURS = ["#bf4f38", "#1f6a68", "#dfa52f", "#f1ece2", "#4f3f7c"];
 
 export function ColourPicker({
   label,

@@ -8,30 +8,26 @@ import lift from "@/assets/journey/lift.jpg";
 import table from "@/assets/journey/table.jpg";
 import { CONTACT } from "@/content/contact";
 import { DOCUMENTS } from "@/content/documents";
-import { TIMES, type JourneyText } from "@/content/journey";
+import { TIMES, noteFor, type JourneyText } from "@/content/journey";
 import { PORTFOLIO_URL } from "@/content/projects";
 import type { Dictionary } from "@/content/types";
 import { cvUrl, documentUrl } from "@/lib/docs";
 import type { Locale } from "@/lib/i18n";
 import { flow, renderInline } from "@/lib/inline";
-import { soften } from "@/lib/soften";
 import { Portrait } from "../Portrait";
 import { RichText } from "../RichText";
-import { CareerDetails } from "./Departure";
+import { CareerDetails, GradeTable, SkillList } from "./Details";
 import { LiquidLink } from "./Liquid";
 import { Sheet } from "./Sheet";
 import { Passage, Plate, Track } from "./Stage";
 import { LayerSwitch } from "./Switches";
 
-/** Windows of the facade as shares of the picture: 12 columns and 5 rows. */
-const WINDOW = { left: 0.0245, column: 0.08132, width: 0.0572, height: 0.117 };
-const ROWS = [0.0462, 0.1938, 0.3413, 0.4871, 0.632];
-
 export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; locale: Locale }) {
   const close = j.timetable.close;
   const newTab = t.ui.newTab;
-  const skills = t.skills.groups.flatMap((group) => group.items);
-  const languages = t.skills.groups.flatMap((group) => group.below?.items ?? []);
+  const skills = t.skills.groups.flatMap((group, paper) =>
+    [...group.items, ...(group.below?.items ?? [])].map((name) => ({ name, paper })),
+  );
   const layersOf = (skill: string) =>
     t.skills.layers.items
       .filter((layer) => layer.tools.includes(skill))
@@ -41,7 +37,6 @@ export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; local
   const practice = t.career.items.filter((item) => item.id === "praxisphase");
   const cv = cvUrl();
   const count = DOCUMENTS.length;
-  const grades = t.credentials.gradeDialog;
 
   return (
     <>
@@ -55,21 +50,21 @@ export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; local
         label={j.stations.stadt}
       >
         <Plate image={facade} />
-        <div className="j-front">
+        {/* One note in every window: the painter puts the facade exactly behind this box. */}
+        <div className="j-front" data-slot="facade">
           <ul className="j-skills">
-            {[...skills, ...languages].map((skill, index) => (
+            {skills.map(({ name, paper }, index) => (
               <li
-                key={skill}
+                key={name}
                 data-skill=""
-                data-layers={layersOf(skill)}
-                style={
-                  {
-                    left: `${(WINDOW.left + (index % 12) * WINDOW.column) * 100}%`,
-                    top: `${(ROWS[Math.floor(index / 12)] ?? 0) * 100}%`,
-                  } as CSSProperties
-                }
+                data-layers={layersOf(name)}
+                data-paper={paper}
+                style={{ "--i": index, "--tilt": `${((index * 7) % 5) - 2}deg` } as CSSProperties}
               >
-                <span>{soften(skill)}</span>
+                <span className="sr-only">{name}</span>
+                <span className="j-note" aria-hidden="true">
+                  {noteFor(name)}
+                </span>
               </li>
             ))}
           </ul>
@@ -113,16 +108,20 @@ export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; local
             all={j.city.all}
             layers={t.skills.layers.items.map(({ id, name }) => ({ id, name }))}
           />
+          <Sheet label={j.ride.details} title={t.skills.title} close={close} look="quiet">
+            <SkillList t={t.skills} />
+          </Sheet>
         </div>
       </Track>
 
-      <Passage scene="to-lift" stops={[TIMES.aufzug - 6, TIMES.aufzug]} length={470} />
+      <Passage scene="to-lift" stops={[TIMES.aufzug - 6, TIMES.aufzug]} length={470} tone={0.37} />
 
       <Track
         id="aufzug"
         stops={[TIMES.aufzug, TIMES.tuer - 3]}
         length={900}
         rest={0.05}
+        tone="day"
         label={j.stations.aufzug}
       >
         <Plate image={lift} />
@@ -140,26 +139,11 @@ export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; local
           <div className="j-actions">
             <Sheet
               label={t.credentials.gradeButton}
-              title={grades.title}
+              title={t.credentials.gradeDialog.title}
               close={close}
               look="quiet"
             >
-              <table className="j-grades">
-                <thead>
-                  <tr>
-                    <th scope="col">{grades.fieldCol}</th>
-                    <th scope="col">{grades.gradeCol}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {t.credentials.fields.map((field) => (
-                    <tr key={field.name}>
-                      <th scope="row">{field.name}</th>
-                      <td>{field.grade}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <GradeTable t={t.credentials} />
             </Sheet>
           </div>
         </div>
@@ -235,7 +219,7 @@ export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; local
         label={j.stations.tuer}
       >
         <Plate image={door}>
-          <div className="j-pane" data-on="-1,0.82">
+          <div className="j-pane" data-on="0.05,0.8">
             <span data-steam="" hidden>
               <Image src={steam} alt="" sizes="60vw" loading="eager" />
             </span>

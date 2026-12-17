@@ -78,6 +78,7 @@ uniform float blend, alpha, dim, blur, crisp;
 uniform vec3 tint, shade, veil;
 uniform vec2 feather;
 uniform float lights[64];
+uniform bool tall;
 uniform float slats;
 out vec4 colour;
 
@@ -152,10 +153,19 @@ vec4 look(vec2 uv) {
   return mix(sharpA(a), sharpB(b), blend);
 }
 
-/** Share of light in the window of the facade that lies at uv. */
+/**
+ * Share of light in the window of the facade that lies at uv. The tall facade has three storeys
+ * more; there the lights belong to the six columns in the middle.
+ */
 float lit(vec2 uv) {
+  if (tall) uv.y = uv.y * 1.4104 - 0.4104;
   vec2 place = vec2((uv.x - 0.0124) / 0.08132, (uv.y - 0.0314) / 0.1466);
-  if (uv.y < 0.0 || uv.x < 0.0 || uv.x > 1.0) return 0.0;
+  if (uv.y < (tall ? -0.41 : 0.0) || uv.x < 0.0 || uv.x > 1.0) return 0.0;
+  if (tall && uv.y < 0.755) {
+    vec2 at = floor(place) + vec2(-3.0, 3.0);
+    bool named = at.x >= 0.0 && at.x < 6.0;
+    return lights[named ? int(clamp(at.y, 0.0, 7.0)) * 6 + int(at.x) : 59];
+  }
   if (uv.y < 0.755) {
     int index = int(clamp(floor(place.y), 0.0, 4.0)) * 12 + int(clamp(floor(place.x), 0.0, 11.0));
     return lights[index];
@@ -301,6 +311,7 @@ interface Program {
 interface Extra {
   motion?: View["motion"];
   lights?: Float32Array;
+  tall?: boolean;
   slats?: number;
 }
 
@@ -438,9 +449,11 @@ export class Stage {
   /** Whether a scene can be shown without gaps. Asks for whatever is missing. */
   holds(films: readonly string[], pictures: readonly string[]): boolean {
     for (const name of pictures) this.fetch(name);
+    // What has no source is not used on this screen.
+    const { films: reels, pictures: stills } = this.sources;
     return (
-      films.every((name) => this.reel(name)?.started) &&
-      pictures.every((name) => this.pictures.has(name))
+      films.every((name) => !reels[name] || this.reel(name)?.started) &&
+      pictures.every((name) => !stills[name] || this.pictures.has(name))
     );
   }
 
@@ -493,7 +506,7 @@ export class Stage {
   pair(
     name: string,
     other: string,
-    how: { blend: number } | { lights: Float32Array } | { slats: number },
+    how: { blend: number } | { lights: Float32Array; tall: boolean } | { slats: number },
     box: Box = this.cover,
     look: Look = {},
   ): boolean {
@@ -563,6 +576,12 @@ export class Stage {
     const size = this.pictures.get(name);
     const width = size ? (height * size.width) / (size.height / 2) : height;
     this.cutOut(name, { x: x - width / 2, y: y - height / 2, width, height }, look);
+  }
+
+  /** One colour over the whole window. */
+  fill(colour: readonly [number, number, number]) {
+    const box = { x: 0, y: 0, width: this.width, height: this.height };
+    this.draw(4, this.blank, null, 0, [0, 0, 1, 1], box, { dim: 1, veil: colour });
   }
 
   /** Only the shade, over everything that has been painted so far. */
@@ -779,7 +798,7 @@ export class Stage {
     crop: readonly [number, number, number, number],
     box: Box,
     look: Look,
-    { motion, lights, slats = 0 }: Extra = {},
+    { motion, lights, tall = false, slats = 0 }: Extra = {},
   ) {
     const alpha = look.alpha ?? 1;
     if (alpha <= 0.002) return;
@@ -804,6 +823,7 @@ export class Stage {
         gl.bindTexture(gl.TEXTURE_2D, motion?.map ?? this.blank.planes[0]!);
         gl.activeTexture(gl.TEXTURE0);
         if (lights) gl.uniform1fv(u["lights[0]"]!, lights);
+        gl.uniform1i(u.tall!, tall ? 1 : 0);
         gl.uniform1f(u.slats!, slats);
         gl.uniform1f(u.blend!, blend);
         gl.uniform4f(u.box!, box.x, box.y, box.width, box.height);

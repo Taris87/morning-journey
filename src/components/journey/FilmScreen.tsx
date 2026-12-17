@@ -1,6 +1,7 @@
 /** Films in public/journey, each in a wide and an upright version. */
 const FILMS = [
   "press",
+  "rise",
   "gate",
   "road",
   "platform",
@@ -18,12 +19,13 @@ const FILMS = [
 const STILLS = [
   "hall-dark",
   "hall",
-  "press",
+  "press-empty",
   "tyre-bead",
   "tyre-carcass",
   "tyre-belt",
   "tyre-tread",
   "platform",
+  "platform-shut",
   "board",
   "train",
   "valley",

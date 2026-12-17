@@ -17,6 +17,8 @@ interface Track {
   top: number;
   way: number;
   stops: number[];
+  /** From this share on the words stand in front of bright pictures. */
+  dawn: number;
   marks: { el: HTMLElement; range: Span; on: boolean }[];
   scenes: Scene[];
   p: number;
@@ -51,6 +53,7 @@ export function startEngine(root: HTMLElement, pictures: Pictures, signal: Abort
       top: 0,
       way: 1,
       stops: (el.dataset.clock ?? "").split(",").map(Number),
+      dawn: el.dataset.tone === "day" ? Number(el.dataset.dawn ?? 0) : Infinity,
       marks: [...el.querySelectorAll<HTMLElement>("[data-on], [data-in]")].map((mark) => {
         // data-in counts within the scene around it, data-on within the whole track.
         const [a, b] = span(mark.dataset.on ?? mark.dataset.in);
@@ -133,11 +136,11 @@ export function startEngine(root: HTMLElement, pictures: Pictures, signal: Abort
       const active = p >= from && (p < to || to >= 1);
       scene.el.toggleAttribute("data-active", active);
       if (scene.el.dataset.slide !== undefined) {
-        // Comes from below, rests and leaves upwards; on its way it is hardly to be seen.
+        // The lift goes up: a card fades in above, rests and leaves below the window.
         const u = q * 2 - 1;
-        const way = innerWidth < 800 ? 44 : 78;
+        const way = innerWidth < 800 ? 58 : 78;
         scene.el.style.transform = `translate3d(0, calc(-50% + ${(u * u * u * way).toFixed(2)}vh), 0)`;
-        scene.el.style.opacity = clamp((0.86 - Math.abs(u)) * 5).toFixed(2);
+        scene.el.style.opacity = clamp((0.74 + u) * 9).toFixed(2);
       }
       sendProgress(scene.el, q);
     }
@@ -151,9 +154,9 @@ export function startEngine(root: HTMLElement, pictures: Pictures, signal: Abort
     const all = p >= LIGHTS.rest;
     const next = Array.from({ length: 64 }, (_, i) => {
       if (i >= 60) return all || p >= [0.06, 0.18, 0.28, 0.38][i - 60]! ? 1 : 0;
-      if (all) return 1;
       const on = i < WINDOWS && p >= LIGHTS.from + ((i * 17) % WINDOWS) * LIGHTS.step;
       skills[i]?.classList.toggle("on", on);
+      if (all) return 1;
       return on && (!layer || skills[i]?.dataset.layers?.split(" ").includes(layer)) ? 1 : 0;
     });
     const text = next.join("");
@@ -177,8 +180,9 @@ export function startEngine(root: HTMLElement, pictures: Pictures, signal: Abort
         other.el.toggleAttribute("data-live", at === index);
       });
       current = index;
-      root.dataset.tone = track.el.dataset.tone ?? "night";
     }
+    const tone = p >= track.dawn ? "day" : "night";
+    if (root.dataset.tone !== tone) root.dataset.tone = tone;
     apply(track, p);
     shine(track);
     const active = track.scenes.find(({ range }) => p >= range[0] && p < range[1]);

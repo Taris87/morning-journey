@@ -73,7 +73,8 @@ export interface JourneyText {
     grade: string;
     shapes: [big: string, small: string][];
   };
-  board: { title: string; time: string; project: string; hint: string };
+  /** `flaps`: the title in the letters of the board, which has room for 23 of them. */
+  board: { title: string; flaps: string; hint: string };
   ride: {
     cases: Record<CaseId, RideText>;
     details: string;
@@ -185,8 +186,7 @@ const de: JourneyText = {
   },
   board: {
     title: "Nächste Abfahrten: meine Projekte",
-    time: "Zeit",
-    project: "Projekt",
+    flaps: "Abfahrt: meine Projekte",
     hint: "Wählen Sie ein Projekt oder scrollen Sie und fahren Sie mit.",
   },
   ride: {
@@ -368,8 +368,7 @@ const en: JourneyText = {
   },
   board: {
     title: "Next departures: my projects",
-    time: "Time",
-    project: "Project",
+    flaps: "Departures: my projects",
     hint: "Choose a project, or scroll and come along.",
   },
   ride: {
@@ -463,3 +462,52 @@ const en: JourneyText = {
 const TEXTS: Record<Locale, JourneyText> = { de, en };
 
 export const getJourney = (locale: Locale) => TEXTS[locale];
+
+/** Skills whose names are too long for the notes in the windows of the city, in both languages. */
+const NOTES: Record<string, string> = {
+  JavaScript: "JS",
+  TypeScript: "TS",
+  "CSS / SASS": "CSS",
+  "Tailwind CSS": "Tailwind",
+  "Agentic Coding": "Agentic",
+  "Agentic coding": "Agentic",
+  "KI-Agent-Workflows": "KI-Agents",
+  "AI agent workflows": "AI agents",
+  "Agenten-Orchestrierung": "Multi-Agent",
+  "Agent orchestration": "Multi-agent",
+  "LLM-Integration": "LLM",
+  "LLM integration": "LLM",
+  "Lokale LLMs · Ollama": "Ollama",
+  "Local LLMs · Ollama": "Ollama",
+  "JavaScript-Code-Nodes": "JS-Nodes",
+  "JavaScript code nodes": "JS nodes",
+  "JSON-Verarbeitung": "JSON",
+  "JSON processing": "JSON",
+  "API-Integration": "API",
+  "API integration": "API",
+  "Output-Validierung": "Output-Check",
+  "Output validation": "Output check",
+  Fehlerbehandlung: "try / catch",
+  "Error handling": "try / catch",
+  "Open WebUI": "WebUI",
+  Objektorientierung: "OOP",
+  "Object-oriented programming": "OOP",
+  PostgreSQL: "Postgres",
+  "SQLAlchemy · Alembic": "SQL\u200bAlchemy",
+  "Firebase / Firestore": "Firebase",
+  Schnittstellen: "Schnitt\u00adstellen",
+  Versionsverwaltung: "Git",
+  "Version control": "Git",
+  "GitHub Actions (CI)": "GitHub Actions",
+  Modultests: "Unit-Tests",
+  "Unit testing": "Unit tests",
+  "SAP S/4HANA": "SAP",
+  "MS Office": "Office",
+  "Deutsch · C2": "DE C2",
+  "German · C2": "DE C2",
+  "Englisch · B2": "EN B2",
+  "English · B2": "EN B2",
+};
+
+/** Short form of a skill for a small note; its full name stands in the list behind "more". */
+export const noteFor = (skill: string): string => NOTES[skill] ?? skill;

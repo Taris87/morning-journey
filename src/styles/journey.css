@@ -95,16 +95,24 @@
 }
 
 /* A soft veil keeps the words readable above every picture. */
-.j-head::before {
+.j-head::before,
+.j-head::after {
   content: "";
   position: absolute;
   z-index: -1;
   inset: 0 0 -26px;
-  background: linear-gradient(rgb(8 12 19 / 0.66), transparent);
+  background: linear-gradient(rgb(8 12 19 / 0.7), transparent);
+  pointer-events: none;
+  transition: opacity 0.4s;
 }
 
-.journey[data-tone="day"] .j-head::before {
-  background: linear-gradient(rgb(246 241 232 / 0.94) 30%, transparent);
+.j-head::after {
+  background: linear-gradient(rgb(246 241 232 / 0.96) 34%, transparent);
+}
+
+.journey[data-tone="day"] :is(.j-head, .j-dial)::before,
+.journey[data-tone="night"] :is(.j-head, .j-dial)::after {
+  opacity: 0;
 }
 
 .j-head > * {
@@ -151,7 +159,25 @@
   letter-spacing: -0.045em;
   line-height: 0.9;
   pointer-events: none;
-  transition: color 0.5s;
+  transition: color 0.4s;
+}
+
+/* A soft patch in the colour of the tone keeps the time readable above every picture. */
+.j-dial::before,
+.j-dial::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 8px;
+  border-radius: 99px;
+  background: rgb(8 12 19 / 0.5);
+  box-shadow: 0 0 20px 18px rgb(8 12 19 / 0.5);
+  transition: opacity 0.4s;
+}
+
+.j-dial::after {
+  background: rgb(246 241 232 / 0.72);
+  box-shadow: 0 0 20px 18px rgb(246 241 232 / 0.72);
 }
 
 /* Liquid buttons: body and drops melt together in one filter (src/journey/liquid.ts) */
@@ -653,38 +679,31 @@
   pointer-events: none;
 }
 
-.j-posts {
+.j-marks {
   position: relative;
   z-index: 3;
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 10px;
+  max-width: 1080px;
+  margin: 0 auto;
   padding: 40px var(--edge);
 }
 
-.j-posts li {
-  position: relative;
-  padding-top: 92px;
-  font-size: 13px;
-  hyphens: manual;
-  overflow-wrap: anywhere;
-  line-height: 1.25;
+.j-marks li {
+  display: grid;
+  justify-items: center;
+  padding: 9px 6px 10px;
+  border-radius: 8px;
+  background: rgb(8 13 21 / 0.72);
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: center;
 }
 
-.j-posts li::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 13px;
-  height: 80px;
-  background: linear-gradient(#f4f0e8 0 20%, var(--lamp) 20% 42%, #f4f0e8 42%);
-  clip-path: polygon(0 12%, 100% 0, 100% 100%, 0 100%);
-}
-
-.j-posts b {
-  display: block;
-  font-size: 22px;
+.j-marks b {
+  font-size: 23px;
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
@@ -708,62 +727,97 @@
   letter-spacing: -0.04em;
 }
 
-/* 06:42 The departure board */
+/* 06:42 The departure board: the letters stand on the flaps in the picture, 25 in a row. */
 .j-board {
-  position: relative;
+  position: absolute;
   z-index: 3;
-  width: min(860px, calc(100vw - 2 * var(--edge)));
-  margin: 18vh var(--edge) 60px auto;
-  padding: clamp(18px, 2.2vw, 34px);
-  background: rgb(9 11 15 / 0.95);
+  left: calc(50% - var(--cover) * 0.22817);
+  top: calc(50% - var(--cover) * 0.13457);
+  display: grid;
+  grid-template-rows: repeat(9, minmax(0, 1fr));
+  width: calc(var(--cover) * 0.4595);
+  height: calc(var(--cover) * 0.27578);
   container-type: inline-size;
 }
 
 .j-board h2 {
-  margin-bottom: 4cqw;
-  font-size: clamp(20px, 4cqw, 34px);
+  letter-spacing: 0;
+  line-height: 1;
+}
+
+/* The same words stand in the first row of flaps. */
+.j-board-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .j-board ol {
   display: grid;
-  gap: 1.5cqw;
+  grid-row: 3 / -1;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
 }
 
 .j-board a {
   display: block;
+  height: 100%;
+  border-radius: 3px;
   color: #ffd9a0;
   text-decoration: none;
 }
 
 .j-board a:is(:hover, :focus-visible) {
-  color: #fff;
+  background: rgb(255 190 110 / 0.2);
+}
+
+.j-board a:focus-visible {
+  outline-offset: 0;
 }
 
 .j-flaps {
-  display: flex;
-  gap: 0.22cqw;
+  display: grid;
+  grid-template-columns: repeat(25, minmax(0, 1fr));
+  height: 100%;
   font-size: 4.1cqw;
+  font-stretch: 78%;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   line-height: 1;
 }
 
 .j-flaps i {
-  flex: 1 1 0;
-  max-width: 4.1cqw;
-  padding: 1.15cqw 0;
-  background: linear-gradient(#23272e 49%, #050608 49% 52%, #1a1d23 52%);
+  display: grid;
+  place-items: center;
+  padding: 0 5% 0.4cqw 0;
   font-style: normal;
-  text-align: center;
 }
 
-.j-flaps em {
-  width: 2.4cqw;
+.j-board canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
-.j-board p {
-  margin-top: 3.4cqw;
+/* The canvas lets the flaps fall and shows the letters in their place. */
+.j-board[data-drawn] .j-flaps {
+  opacity: 0;
+}
+
+.j-board > p {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + var(--cover) * 0.0157 + 12px);
   color: var(--light);
+  font-weight: 560;
+  text-align: center;
+  text-shadow:
+    0 0 3px rgb(8 12 19 / 0.9),
+    0 0 16px rgb(8 12 19 / 0.95);
 }
 
 /* 07:02 to 08:02 The ride */
@@ -992,28 +1046,54 @@
   inset: 0;
 }
 
+/* 12 windows in a row. */
 .j-skills li {
+  --column: mod(var(--i), 12);
+  --row: round(down, var(--i) / 12, 1);
+
   position: absolute;
+  left: calc(2.45% + var(--column) * 8.132%);
+  top: calc(4.62% + var(--row) * 14.65%);
   display: grid;
   place-items: center;
   width: 5.72%;
   height: 11.7%;
-  padding: 2px;
-  background: linear-gradient(#ffe6b4, #ffc978);
-  color: #24190a;
-  font-size: clamp(9px, 0.78vw, 15px);
-  font-weight: 620;
+}
+
+/* A small note that sticks to the window. */
+.j-note {
+  --paper: #ffe88f;
+  max-width: 100%;
+  padding: 0.5em 0.42em 0.55em;
+  background: linear-gradient(170deg, var(--paper) 62%, rgb(0 0 0 / 0.07)) var(--paper);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.4);
+  color: #221a0e;
+  font-size: clamp(9px, 0.9vw, 15px);
+  font-stretch: 78%;
+  font-weight: 640;
   hyphens: manual;
-  line-height: 1.12;
-  overflow-wrap: anywhere;
+  line-height: 1.05;
+  rotate: var(--tilt);
   text-align: center;
 }
 
-.j-track[data-state="ui"] .j-skills li:not([data-layers~="ui"]),
-.j-track[data-state="logic"] .j-skills li:not([data-layers~="logic"]),
-.j-track[data-state="data"] .j-skills li:not([data-layers~="data"]) {
-  background: #39465c;
-  color: #ccd4e0;
+[data-paper="1"] .j-note {
+  --paper: #ffcdb4;
+}
+
+[data-paper="2"] .j-note {
+  --paper: #d3edbf;
+}
+
+[data-paper="3"] .j-note {
+  --paper: #c9e4f7;
+}
+
+.j-track[data-state="ui"] .j-skills li:not([data-layers~="ui"]) .j-note,
+.j-track[data-state="logic"] .j-skills li:not([data-layers~="logic"]) .j-note,
+.j-track[data-state="data"] .j-skills li:not([data-layers~="data"]) .j-note {
+  background: #465268;
+  color: #e3e9f2;
 }
 
 .j-practice {
@@ -1043,7 +1123,7 @@
   font-size: 1.35em;
 }
 
-:is(.j-practice, .j-profile, .j-top) .j-quiet {
+:is(.j-practice, .j-profile, .j-top, .j-lit) .j-quiet {
   --colour: var(--lamp);
 }
 
@@ -1058,14 +1138,15 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px 40px;
+  gap: 14px 24px;
   margin: 70vh var(--edge) 30px;
   padding: 18px 24px;
   background: var(--day);
 }
 
 .j-lit h2 {
-  font-size: clamp(22px, 2.3vw, 42px);
+  margin-right: auto;
+  font-size: clamp(20px, 1.8vw, 36px);
 }
 
 .j-layers {
@@ -1298,20 +1379,22 @@
     font-size: 13.5px;
   }
 
-  .j-posts {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 14px 10px;
-    padding-top: 22px;
+  .j-marks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
   }
 
-  .j-posts li {
-    padding-top: 52px;
-    font-size: 12px;
+  .j-marks li {
+    padding: 6px 4px 7px;
+    font-size: 12.5px;
   }
 
-  .j-posts li::before {
-    width: 10px;
-    height: 44px;
+  .j-marks span {
+    font-stretch: 86%;
+  }
+
+  .j-marks b {
+    font-size: 19px;
   }
 
   .j-scene {
@@ -1332,19 +1415,6 @@
 
   .j-defs div {
     grid-template-columns: 1fr;
-  }
-
-  .j-skills {
-    position: relative;
-  }
-
-  .j-skills li {
-    position: static;
-    width: auto;
-    height: auto;
-    min-height: 40px;
-    padding: 4px;
-    font-size: 12px;
   }
 
   .j-source {
@@ -1377,6 +1447,26 @@
     display: none;
   }
 
+  .j-head {
+    background: rgb(8 12 19 / 0.9);
+  }
+
+  /* The words stand anywhere on the picture here, so it is darker. */
+  .j-track:not([data-tone="day"], #bahnsteig) .j-plate::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(8 12 19 / var(--veil, 0.5));
+  }
+
+  #tor {
+    --veil: 0.74;
+  }
+
+  .j-board > p {
+    background: rgb(8 12 19 / 0.72);
+  }
+
   .j-top,
   .j-hero {
     min-height: 60svh;
@@ -1405,11 +1495,52 @@
     color: var(--ink);
   }
 
+  /* On upright screens the board fills the width. */
+  @media (max-width: 799px), (max-aspect-ratio: 1) {
+    #bahnsteig .j-stage {
+      --cover: 200vw;
+
+      height: 112.5vw;
+      min-height: 0;
+    }
+
+    #bahnsteig .j-plate {
+      width: 200vw;
+    }
+
+    .j-board > p {
+      top: calc(100% + 18px);
+    }
+  }
+
   @media (max-width: 799px) {
+    .j-front {
+      position: static;
+      width: auto;
+      aspect-ratio: auto;
+      padding: 0 var(--edge);
+      translate: none;
+    }
+
     .j-skills {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 4px;
+      position: relative;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 8px;
+    }
+
+    .j-skills li {
+      position: static;
+      width: auto;
+      height: auto;
+    }
+
+    .j-note {
+      font-size: 14px;
+    }
+
+    .j-lit {
+      margin-top: 24px;
     }
   }
 }
@@ -1423,6 +1554,26 @@
     display: none;
   }
 
+  .j-head {
+    background: rgb(8 12 19 / 0.9);
+  }
+
+  /* The words stand anywhere on the picture here, so it is darker. */
+  .j-track:not([data-tone="day"], #bahnsteig) .j-plate::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(8 12 19 / var(--veil, 0.5));
+  }
+
+  #tor {
+    --veil: 0.74;
+  }
+
+  .j-board > p {
+    background: rgb(8 12 19 / 0.72);
+  }
+
   .j-top,
   .j-hero {
     min-height: 60svh;
@@ -1451,11 +1602,52 @@
     color: var(--ink);
   }
 
+  /* On upright screens the board fills the width. */
+  @media (max-width: 799px), (max-aspect-ratio: 1) {
+    #bahnsteig .j-stage {
+      --cover: 200vw;
+
+      height: 112.5vw;
+      min-height: 0;
+    }
+
+    #bahnsteig .j-plate {
+      width: 200vw;
+    }
+
+    .j-board > p {
+      top: calc(100% + 18px);
+    }
+  }
+
   @media (max-width: 799px) {
+    .j-front {
+      position: static;
+      width: auto;
+      aspect-ratio: auto;
+      padding: 0 var(--edge);
+      translate: none;
+    }
+
     .j-skills {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 4px;
+      position: relative;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 8px;
+    }
+
+    .j-skills li {
+      position: static;
+      width: auto;
+      height: auto;
+    }
+
+    .j-note {
+      font-size: 14px;
+    }
+
+    .j-lit {
+      margin-top: 24px;
     }
   }
 }

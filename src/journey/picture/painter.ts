@@ -19,6 +19,7 @@ export type Order =
       films: Record<string, string>;
       pictures: Record<string, string>;
       phone: boolean;
+      upright: boolean;
     }
   | { type: "size"; width: number; height: number; ratio: number; stretches: Stretch[] }
   | { type: "scroll"; y: number }
@@ -75,6 +76,7 @@ export class Painter {
     hover: 0,
     step: 0,
     phone: false,
+    upright: false,
   };
 
   constructor(private readonly answer: (message: Answer) => void) {}
@@ -86,6 +88,7 @@ export class Painter {
         if (!config) return this.answer({ type: "unable" });
         try {
           this.mood.phone = order.phone;
+          this.mood.upright = order.upright;
           this.stage = new Stage(order.canvas, order, config, () => this.wake());
           this.stage.rehearse();
         } catch {

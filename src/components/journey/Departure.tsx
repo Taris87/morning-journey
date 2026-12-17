@@ -10,28 +10,23 @@ import belt from "@/assets/journey/tyre-belt.webp";
 import carcass from "@/assets/journey/tyre-carcass.webp";
 import tread from "@/assets/journey/tyre-tread.webp";
 import { RIDE, TIMES, type JourneyText } from "@/content/journey";
-import type { CareerItem, Dictionary } from "@/content/types";
+import type { Dictionary } from "@/content/types";
 import { clockText } from "@/journey/math";
-import { soften } from "@/lib/soften";
 import { statementWords } from "@/lib/statement";
-import { RichText } from "../RichText";
+import { CareerDetails, GradeTable } from "./Details";
 import { Sheet } from "./Sheet";
 import { Passage, Plate, Track } from "./Stage";
 
 const LAYERS = [bead, carcass, belt, tread];
 
-/** One stage of the career with everything the application says about it. */
-export function CareerDetails({ item }: { item: CareerItem }) {
+/** Text on split flaps, one cell per letter; the board has 25 of them in a row. */
+function Flaps({ text }: { text: string }) {
   return (
-    <section className="j-entry">
-      <h3>{item.title}</h3>
-      <p className="j-meta">
-        {item.period}, {item.place}
-      </p>
-      <p>{item.teaser}</p>
-      <RichText blocks={item.details} />
-      {item.chips.length ? <p className="j-meta">{item.chips.join(", ")}</p> : null}
-    </section>
+    <span className="j-flaps" aria-hidden="true">
+      {[...` ${text}`.toUpperCase().padEnd(25)].map((letter, index) => (
+        <i key={index}>{letter.trim()}</i>
+      ))}
+    </span>
   );
 }
 
@@ -73,36 +68,37 @@ export function Departure({ t, j }: { t: Dictionary; j: JourneyText }) {
       <Track
         id="presse"
         stops={[TIMES.presse, TIMES.tor - 4]}
-        length={380}
-        rest={0.62}
+        length={620}
+        rest={0.57}
         label={j.stations.presse}
       >
         <Plate image={press} />
         <div className="j-copy j-top">
-          <h2 data-on="0.14,0.86">{j.press.title}</h2>
-          <p data-on="0.2,0.86">{j.press.text}</p>
+          <h2 data-on="0.04,0.97">{j.press.title}</h2>
+          <p data-on="0.37,0.78">{j.press.text}</p>
         </div>
         <ol className="j-tyre">
           {j.press.layers.map((layer, index) => (
             <li key={layer.part} style={{ "--i": index } as CSSProperties}>
               <Image src={LAYERS[index]!} alt="" sizes="(min-width: 800px) 24vw, 40vw" />
-              <div data-on={`${0.45 + index * 0.025},0.8`}>
+              <div data-on={`${0.44 + index * 0.02},0.7`}>
                 <small>{layer.part}</small>
                 <b>{layer.role}</b>
                 <span>
-                  {layer.period}, {layer.place}
+                  {layer.period}
+                  <span>, {layer.place}</span>
                 </span>
               </div>
             </li>
           ))}
         </ol>
         {voice ? (
-          <figure className="j-voice" data-on="0.56,0.8">
+          <figure className="j-voice" data-on="0.51,0.7">
             <blockquote>{voice.quote}</blockquote>
             <figcaption>{voice.source}</figcaption>
           </figure>
         ) : null}
-        <div className="j-actions j-corner" data-on="0.45,0.82">
+        <div className="j-actions j-corner" data-on="0.4,0.76">
           <Sheet label={j.ride.details} title={j.stations.presse} close={close} look="quiet">
             {[...career("michelin"), ...career("metallbauer")].map((item) => (
               <CareerDetails key={item.id} item={item} />
@@ -159,18 +155,20 @@ export function Departure({ t, j }: { t: Dictionary; j: JourneyText }) {
           <h2 data-on="0.06,0.44">{j.road.title}</h2>
           <p data-on="0.09,0.44">{j.road.text}</p>
         </div>
-        <ol className="j-posts" aria-label={j.road.posts} data-on="0.08,0.44">
+        {/* The grades come flying along the road, from the point where it ends. */}
+        <ol className="j-marks" aria-label={j.road.posts}>
           {t.credentials.fields.map((field, index) => (
             <li
               key={field.name}
-              className={field.top ? "j-post j-top-grade" : "j-post"}
-              data-on={`${(0.1 + index * 0.02).toFixed(3)},1`}
+              className={field.top ? "j-top-grade" : undefined}
+              style={{ "--i": index } as CSSProperties}
+              data-on={`${(0.1 + index * 0.016).toFixed(3)},${(0.425 + index * 0.002).toFixed(3)}`}
             >
               <b>
                 <span className="sr-only">{j.road.grade} </span>
                 {field.grade}
               </b>
-              <span>{soften(field.name)}</span>
+              <span>{field.short}</span>
             </li>
           ))}
         </ol>
@@ -183,6 +181,7 @@ export function Departure({ t, j }: { t: Dictionary; j: JourneyText }) {
         </ul>
         <div className="j-actions j-corner" data-on="0.1,0.44">
           <Sheet label={j.ride.details} title={j.road.title} close={close} look="quiet">
+            <GradeTable t={t.credentials} />
             {career("umschulung").map((item) => (
               <CareerDetails key={item.id} item={item} />
             ))}
@@ -205,28 +204,22 @@ export function Departure({ t, j }: { t: Dictionary; j: JourneyText }) {
         label={j.stations.bahnsteig}
       >
         <Plate image={board} />
-        {/* Lies exactly on the board that hangs on the platform. */}
-        <div className="j-board" data-flaps="" data-on="0.06,0.92">
-          <h2>{j.board.title}</h2>
+        {/* Lies exactly on the flaps of the board that hangs on the platform. */}
+        <div className="j-board" data-flaps="" data-slot="board" data-on="0.04,0.94">
+          <h2>
+            <span className="j-board-title">{j.board.title}</span>
+            <Flaps text={j.board.flaps} />
+          </h2>
           <ol>
-            {RIDE.map((id, line) => {
+            {RIDE.map((id) => {
               const time = clockText(TIMES[id]);
-              const name = j.ride.cases[id].board;
               return (
-                <li key={id} data-line={line}>
+                <li key={id}>
                   <a href={`#${id}`}>
                     <span className="sr-only">
                       {time} {j.stations[id]}
                     </span>
-                    <span className="j-flaps" aria-hidden="true">
-                      {[...time].map((letter, index) => (
-                        <i key={`t${index}`}>{letter}</i>
-                      ))}
-                      <em />
-                      {[...name.toUpperCase().padEnd(17, "\u00a0")].map((letter, index) => (
-                        <i key={index}>{letter}</i>
-                      ))}
-                    </span>
+                    <Flaps text={`${time} ${j.ride.cases[id].board}`} />
                   </a>
                 </li>
               );

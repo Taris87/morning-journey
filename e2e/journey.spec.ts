@@ -153,6 +153,62 @@ test.describe("journey", () => {
     await expect(page.locator("#blockhaus-title")).toBeFocused();
   });
 
+  test("the flaps of the board fall until the projects stand there", async ({ page }) => {
+    await open(page);
+    /** Share of points in the last row of the board that carry a letter or a falling flap. */
+    const painted = () =>
+      page.locator(".j-board canvas").evaluate((element) => {
+        const canvas = element as HTMLCanvasElement;
+        const height = Math.floor(canvas.height / 9);
+        const pen = canvas.getContext("2d")!;
+        const { data } = pen.getImageData(0, height * 8, canvas.width, height);
+        return data.filter((value, index) => index % 4 === 3 && value > 60).length / data.length;
+      });
+    expect(await painted()).toBe(0);
+    await goTo(page, "bahnsteig", 0.5);
+    const seen: number[] = [];
+    await expect
+      .poll(
+        async () => {
+          seen.push(await painted());
+          // It rattled, and now it stands still and shows something.
+          return seen.length > 3 && seen.at(-1)! > 0.01 && new Set(seen.slice(-3)).size === 1;
+        },
+        { intervals: [60] },
+      )
+      .toBe(true);
+    expect(new Set(seen).size).toBeGreaterThan(3);
+  });
+
+  for (const [width, height] of [
+    [412, 800],
+    [390, 660],
+    [375, 553],
+    [1375, 983],
+  ] as const)
+    test(`every note stays in its window at ${width} × ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page);
+      await goTo(page, "stadt", 0.88);
+      await expect.poll(() => visible(page, ".j-skills li:last-child")).toBe(1);
+      // The notes are still on their way for a moment.
+      await page.waitForTimeout(600);
+      const outside = await page.evaluate(() => {
+        const sheet = document.querySelector(".j-lit")!.getBoundingClientRect();
+        // On the smallest screens a note may cover the frame, but never its neighbour.
+        const room = innerHeight < 600 ? 1.35 : 1.06;
+        return [...document.querySelectorAll(".j-skills li")].flatMap((pane) => {
+          const note = pane.querySelector<HTMLElement>(".j-note")!;
+          const box = pane.getBoundingClientRect();
+          const { offsetWidth: w, offsetHeight: h } = note;
+          const fits = w <= box.width * room && h <= box.height && note.scrollWidth <= w + 1;
+          const seen = box.left >= 0 && box.right <= innerWidth && box.bottom <= sheet.top + 1;
+          return fits && seen ? [] : [note.textContent];
+        });
+      });
+      expect(outside).toEqual([]);
+    });
+
   test("the picture of a project stands still while the words are there", async ({ page }) => {
     await openFilm(page, "#touren");
     const slot = page.locator('[data-slot="touren"]');
@@ -255,6 +311,8 @@ test.describe("journey", () => {
     await open(page, "#aufzug");
     const floor = page.locator("[data-floor]");
     await expect(floor).toHaveText("E");
+    // Everything is bright from here on, so the words of the header are dark.
+    await expect(root(page)).toHaveAttribute("data-tone", "day");
     for (const [link, text] of [
       ["Etage 4", "4"],
       ["Etage 9", "9"],
@@ -301,7 +359,7 @@ test.describe("journey", () => {
     await open(page);
     await expect(page.locator(".j-floors li")).toHaveCount(9);
     await expect(page.locator(".j-skills li")).toHaveCount(46);
-    await expect(page.locator(".j-posts li")).toHaveCount(12);
+    await expect(page.locator(".j-marks li")).toHaveCount(12);
     await expect(page.locator("[data-project]")).toHaveCount(PROJECTS.length);
   });
 
@@ -319,7 +377,7 @@ test.describe("journey", () => {
       test.slow();
       await page.setViewportSize({ width, height });
       await open(page);
-      await page.addStyleTag({ content: "*, *::before { transition: none !important }" });
+      await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important }" });
       const sizes = new Set<string>();
       const covered: string[] = [];
       for (const station of STATIONS.filter((id) => !PROJECTS.slice(1).includes(id)))
