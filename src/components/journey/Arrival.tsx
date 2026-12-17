@@ -22,6 +22,15 @@ import { Sheet } from "./Sheet";
 import { Passage, Plate, Track } from "./Stage";
 import { LayerSwitch } from "./Switches";
 
+/** Share of the lift's way that belongs to one floor, and where the floor with this index starts. */
+const FLOOR = 0.86 / DOCUMENTS.length;
+const floorStart = (index: number) => 0.1 + index * FLOOR;
+/** A floor is on the screen a little before and after the lift passes it. */
+const floorSpan = (index: number) =>
+  [floorStart(index) - FLOOR * 0.35, floorStart(index) + FLOOR * 1.35]
+    .map((at) => at.toFixed(4))
+    .join(",");
+
 export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; locale: Locale }) {
   const close = j.timetable.close;
   const newTab = t.ui.newTab;
@@ -40,7 +49,7 @@ export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; local
 
   return (
     <>
-      <Passage scene="to-city" stops={[TIMES.stadt - 4, TIMES.stadt]} length={340} />
+      <Passage scene="to-city" stops={[TIMES.stadt - 4, TIMES.stadt]} length={660} />
 
       <Track
         id="stadt"
@@ -51,7 +60,7 @@ export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; local
       >
         <Plate image={facade} />
         {/* One note in every window: the painter puts the facade exactly behind this box. */}
-        <div className="j-front" data-slot="facade">
+        <div className="j-front" data-slot="facade" data-on="-1,0.895">
           <ul className="j-skills">
             {skills.map(({ name, paper }, index) => (
               <li
@@ -101,7 +110,7 @@ export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; local
             </Sheet>
           </div>
         </div>
-        <div className="j-lit" data-on="0.64,0.93">
+        <div className="j-lit" data-on="0.64,0.895">
           <h2>{j.city.skills}</h2>
           <LayerSwitch
             label={j.city.layers}
@@ -125,87 +134,100 @@ export function Arrival({ t, j, locale }: { t: Dictionary; j: JourneyText; local
         label={j.stations.aufzug}
       >
         <Plate image={lift} />
-        {/* The display of the cabin shows the floor. */}
-        <div className="j-cover" aria-hidden="true">
-          <p className="j-display" data-on="0,1">
-            <i />
-            <b data-floor="">E</b>
-          </p>
-        </div>
-        <i className="j-flip" data-on="0.07,1" aria-hidden="true" />
-        <div className="j-copy j-top j-lift-copy" data-on="0.01,0.985">
-          <h2>{j.lift.title}</h2>
-          <p>{j.lift.text}</p>
-          <div className="j-actions">
-            <Sheet
-              label={t.credentials.gradeButton}
-              title={t.credentials.gradeDialog.title}
-              close={close}
-              look="quiet"
+        {/* A screen hangs in front of the glass. At every floor the next document runs through it. */}
+        <div className="j-screen" data-on="0.012,0.985">
+          <div className="j-levels">
+            <div
+              className="j-copy j-top j-lift-copy"
+              data-q={floorSpan(-1)}
+              data-rest="0.5"
+              data-slide="first"
             >
-              <GradeTable t={t.credentials} />
-            </Sheet>
-          </div>
-        </div>
-        <ol className="j-floors">
-          {DOCUMENTS.map((doc, index) => {
-            const text = t.credentials.documents[doc.id];
-            const href = documentUrl(doc.file);
-            const way = 0.86 / count;
-            const from = 0.1 + index * way;
-            return (
-              <li
-                key={doc.id}
-                id={`etage-${index + 1}`}
-                data-q={`${(from - way * 0.35).toFixed(4)},${(from + way * 1.35).toFixed(4)}`}
-                data-rest="0.5"
-                data-slide=""
-                data-floor-at={`${from},${way.toFixed(5)}`}
-              >
-                <small>
-                  {j.lift.floor} {index + 1}
-                </small>
-                <h3>{text.title}</h3>
-                <p>{text.issuer}</p>
+              <b className="j-level" aria-hidden="true">
+                E
+              </b>
+              <div className="j-words">
+                <h2>{j.lift.title}</h2>
+                <p>{j.lift.text}</p>
                 <div className="j-actions">
-                  {href ? (
-                    <LiquidLink
-                      href={href}
-                      external={newTab}
-                      aria-label={`${j.lift.open}: ${text.title} ${newTab}`}
-                    >
-                      {j.lift.open}
-                    </LiquidLink>
-                  ) : (
-                    <span className="j-meta">{t.credentials.unavailable}</span>
-                  )}
-                  {doc.verifyUrl ? (
-                    <a
-                      className="j-text"
-                      href={doc.verifyUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`${j.lift.verify}: ${text.title} ${newTab}`}
-                    >
-                      {j.lift.verify}
-                    </a>
-                  ) : null}
+                  <Sheet
+                    label={t.credentials.gradeButton}
+                    title={t.credentials.gradeDialog.title}
+                    close={close}
+                    look="quiet"
+                  >
+                    <GradeTable t={t.credentials} />
+                  </Sheet>
                 </div>
-              </li>
-            );
-          })}
-        </ol>
-        <nav className="j-buttons" data-on="0.01,0.985" aria-label={t.credentials.tableCaption}>
-          {DOCUMENTS.map((doc, index) => (
-            <a
-              key={doc.id}
-              href={`#etage-${index + 1}`}
-              aria-label={`${j.lift.floor} ${index + 1}: ${t.credentials.documents[doc.id].title}`}
-            >
-              {index + 1}
+              </div>
+            </div>
+            <ol className="j-floors">
+              {DOCUMENTS.map((doc, index) => {
+                const text = t.credentials.documents[doc.id];
+                const href = documentUrl(doc.file);
+                return (
+                  <li
+                    key={doc.id}
+                    id={`etage-${index + 1}`}
+                    data-q={floorSpan(index)}
+                    data-rest="0.5"
+                    data-slide={index === count - 1 ? "last" : ""}
+                    data-floor-at={`${floorStart(index)},${FLOOR.toFixed(5)}`}
+                  >
+                    <b className="j-level" aria-hidden="true">
+                      {index + 1}
+                    </b>
+                    <div className="j-words">
+                      <small>
+                        {j.lift.floor} {index + 1}
+                      </small>
+                      <h3>{text.title}</h3>
+                      <p>{text.issuer}</p>
+                      <div className="j-actions">
+                        {href ? (
+                          <LiquidLink
+                            href={href}
+                            external={newTab}
+                            aria-label={`${j.lift.open}: ${text.title} ${newTab}`}
+                          >
+                            {j.lift.open}
+                          </LiquidLink>
+                        ) : (
+                          <span className="j-meta">{t.credentials.unavailable}</span>
+                        )}
+                        {doc.verifyUrl ? (
+                          <a
+                            className="j-text"
+                            href={doc.verifyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`${j.lift.verify}: ${text.title} ${newTab}`}
+                          >
+                            {j.lift.verify}
+                          </a>
+                        ) : null}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+          <nav className="j-buttons" aria-label={t.credentials.tableCaption}>
+            <a href="#aufzug" aria-label={j.stations.aufzug}>
+              E
             </a>
-          ))}
-        </nav>
+            {DOCUMENTS.map((doc, index) => (
+              <a
+                key={doc.id}
+                href={`#etage-${index + 1}`}
+                aria-label={`${j.lift.floor} ${index + 1}: ${t.credentials.documents[doc.id].title}`}
+              >
+                {index + 1}
+              </a>
+            ))}
+          </nav>
+        </div>
       </Track>
 
       <Passage scene="to-door" stops={[TIMES.tuer - 3, TIMES.tuer]} length={340} tone="day" />

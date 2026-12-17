@@ -1,7 +1,7 @@
 import { clamp } from "../math";
 import { Pace } from "./pace";
 import { findDecoder } from "./projector";
-import { SCENES, type Mood } from "./scenes";
+import { SCENES, openAt, WORLDS, type Mood } from "./scenes";
 import { Stage, type Box } from "./stage";
 
 /** A part of the page: name of its scene, and where it lies in CSS pixels. */
@@ -19,7 +19,6 @@ export type Order =
       films: Record<string, string>;
       pictures: Record<string, string>;
       phone: boolean;
-      upright: boolean;
     }
   | { type: "size"; width: number; height: number; ratio: number; stretches: Stretch[] }
   | { type: "scroll"; y: number }
@@ -27,6 +26,8 @@ export type Order =
   | { type: "slots"; slots: Record<string, Box> }
   | { type: "mood"; lit?: number; released?: number; dark?: number; lights?: number[] }
   | { type: "pointer"; x: number; y: number; over: boolean }
+  /** A click at this place opens or closes the picture of a project; null leaves it to the scrolling. */
+  | { type: "open"; id: string; open: boolean | null; x: number; y: number }
   | { type: "measure" };
 
 export type Answer =
@@ -65,6 +66,9 @@ export class Painter {
   private off: number[] = [];
   private readonly goal = { lit: 0, released: 0, dark: 0, hover: 0 };
   private readonly goalLights = new Float32Array(64);
+  private readonly goalOpen = new Map<string, number>();
+  /** How far the scrolling has opened the picture of the current project. */
+  private scrolled = 0;
   private aimed: [number, number] = [0, 0];
   private readonly mood: Mood & { pointer: [number, number] } = {
     lit: 0,
@@ -74,9 +78,9 @@ export class Painter {
     slots: {},
     pointer: [0, 0],
     hover: 0,
+    opened: {},
     step: 0,
     phone: false,
-    upright: false,
   };
 
   constructor(private readonly answer: (message: Answer) => void) {}
@@ -88,7 +92,6 @@ export class Painter {
         if (!config) return this.answer({ type: "unable" });
         try {
           this.mood.phone = order.phone;
-          this.mood.upright = order.upright;
           this.stage = new Stage(order.canvas, order, config, () => this.wake());
           this.stage.rehearse();
         } catch {
@@ -119,6 +122,18 @@ export class Painter {
         this.aimed = [order.x, order.y];
         this.goal.hover = order.over ? 1 : 0;
         break;
+      case "open": {
+        const { opened } = this.mood;
+        if (order.open === null) {
+          delete opened[order.id];
+          this.goalOpen.delete(order.id);
+          break;
+        }
+        const open = opened[order.id]?.open ?? this.scrolled;
+        opened[order.id] = { open, from: [order.x, order.y] };
+        this.goalOpen.set(order.id, order.open ? 1 : 0);
+        break;
+      }
       case "measure":
         this.answer({ type: "measured", frames: this.frames, off: this.off });
         this.frames = [];
@@ -158,6 +173,10 @@ export class Painter {
     if (mood.hover > 0) {
       mood.pointer[0] = go(mood.pointer[0], this.aimed[0], 60);
       mood.pointer[1] = go(mood.pointer[1], this.aimed[1], 60);
+    }
+    for (const [id, aim] of this.goalOpen) {
+      const own = mood.opened[id];
+      if (own && own.open !== aim) own.open = go(own.open, aim, 260);
     }
     for (let i = 0; i < 64; i += 1)
       if (mood.lights[i] !== this.goalLights[i])
@@ -202,6 +221,7 @@ export class Painter {
       const { length } = stretch;
       const p = clamp((this.y - stretch.top) / length);
       const scene = SCENES[stretch.scene];
+      this.scrolled = stretch.scene === "live-ticker" ? openAt((p * WORLDS.length) % 1) : 0;
       mood.step = leap ? 0 : (this.y - from) / length;
       // The blur of the movement has to go once everything stands. The browser may hold the very
       // last picture back, so it gets a few more.

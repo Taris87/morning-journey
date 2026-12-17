@@ -10,6 +10,15 @@ interface Scene {
   q: number;
 }
 
+/** Something that shows only in a part of the way. */
+interface Mark {
+  el: HTMLElement;
+  range: Span;
+  on: boolean;
+  /** Project whose picture this belongs to: a click can open and close it. */
+  project: HTMLElement | null;
+}
+
 interface Track {
   el: HTMLElement;
   stage: HTMLElement;
@@ -19,7 +28,7 @@ interface Track {
   stops: number[];
   /** From this share on the words stand in front of bright pictures. */
   dawn: number;
-  marks: { el: HTMLElement; range: Span; on: boolean }[];
+  marks: Mark[];
   scenes: Scene[];
   p: number;
 }
@@ -60,7 +69,10 @@ export function startEngine(root: HTMLElement, pictures: Pictures, signal: Abort
         const scene = mark.dataset.in && scenes.find((entry) => entry.el.contains(mark));
         const [from, to] = scene ? scene.range : [0, 1];
         const range: Span = [from + (to - from) * a, from + (to - from) * b];
-        return { el: mark, range, on: false };
+        const project = mark.matches("[data-slot], .j-credit")
+          ? mark.closest<HTMLElement>("[data-project]")
+          : null;
+        return { el: mark, range, on: false, project };
       }),
       scenes,
       p: -1,
@@ -68,10 +80,13 @@ export function startEngine(root: HTMLElement, pictures: Pictures, signal: Abort
   });
   const faces = [...root.querySelectorAll<HTMLElement>("[data-clock-face]")];
   const links = [...root.querySelectorAll<HTMLAnchorElement>("[data-timetable] a")];
-  const floor = root.querySelector<HTMLElement>("[data-floor]");
+  const keys = [...root.querySelectorAll<HTMLElement>(".j-buttons a")];
   const skills = [...root.querySelectorAll<HTMLElement>("[data-skill]")];
+  /** Projects whose picture a click has opened or closed. Until then the scrolling does that. */
+  const held = new Map<HTMLElement, boolean>();
   let frame = 0;
   let current = -1;
+  let floor = -1;
   let face = "";
   let station = "";
   let place = scrollY;
@@ -123,7 +138,8 @@ export function startEngine(root: HTMLElement, pictures: Pictures, signal: Abort
     if (p === track.p) return;
     track.p = p;
     for (const mark of track.marks) {
-      const on = p >= mark.range[0] && p <= mark.range[1];
+      const own = mark.project ? held.get(mark.project) : undefined;
+      const on = (own ?? p >= mark.range[0]) && p <= mark.range[1];
       if (on === mark.on) continue;
       mark.on = on;
       mark.el.classList.toggle("on", on);
@@ -133,14 +149,18 @@ export function startEngine(root: HTMLElement, pictures: Pictures, signal: Abort
       const q = clamp((p - from) / (to - from));
       if (q === scene.q) continue;
       scene.q = q;
+      if (q <= 0 && held.delete(scene.el))
+        pictures.send({ type: "open", id: scene.el.dataset.project!, open: null, x: 0, y: 0 });
       const active = p >= from && (p < to || to >= 1);
       scene.el.toggleAttribute("data-active", active);
       if (scene.el.dataset.slide !== undefined) {
-        // The lift goes up: a card fades in above, rests and leaves below the window.
-        const u = q * 2 - 1;
-        const way = innerWidth < 800 ? 58 : 78;
-        scene.el.style.transform = `translate3d(0, calc(-50% + ${(u * u * u * way).toFixed(2)}vh), 0)`;
-        scene.el.style.opacity = clamp((0.74 + u) * 9).toFixed(2);
+        // The lift goes up: a floor comes in above, rests and leaves below while the next one
+        // follows without a gap. The scene is 1.7 floors long, so two neighbours overlap.
+        const d = (q - 0.5) * 1.7;
+        const t = clamp((Math.abs(d) - 0.3) / 0.4);
+        const still = scene.el.dataset.slide === (d < 0 ? "first" : "last");
+        const shift = still ? 0 : Math.sign(d) * t * t * (3 - 2 * t);
+        scene.el.style.transform = `translate3d(0, ${(shift * 100).toFixed(2)}%, 0)`;
       }
       sendProgress(scene.el, q);
     }
@@ -192,12 +212,17 @@ export function startEngine(root: HTMLElement, pictures: Pictures, signal: Abort
       face = time;
       for (const el of faces) el.textContent = time;
     }
-    if (floor && track.el.id === "aufzug") {
-      const first = span(track.scenes[0]?.el.dataset.floorAt)[0];
-      const height = span(track.scenes[0]?.el.dataset.floorAt)[1];
-      const passed = Math.floor((p - first) / height) + 1;
-      const level = String(clamp(passed, 0, track.scenes.length) || "E");
-      if (floor.textContent !== level) floor.textContent = level;
+    if (track.el.id === "aufzug") {
+      const floors = track.scenes.filter(({ el }) => el.dataset.floorAt);
+      const [first, height] = span(floors[0]?.el.dataset.floorAt);
+      const passed = clamp(Math.floor((p - first) / height) + 1, 0, floors.length);
+      if (passed !== floor) {
+        floor = passed;
+        keys.forEach((key, at) => {
+          if (at === passed) key.setAttribute("aria-current", "location");
+          else key.removeAttribute("aria-current");
+        });
+      }
     }
     if (here !== station) {
       station = here;
@@ -297,16 +322,40 @@ export function startEngine(root: HTMLElement, pictures: Pictures, signal: Abort
   );
   const window_ = root.querySelector<HTMLElement>("[data-window]");
   const ride = window_?.closest<HTMLElement>("[data-track]");
+  const within = ({ clientX: x, clientY: y }: MouseEvent) => {
+    const box = window_!.getBoundingClientRect();
+    return x > box.left && x < box.right && y > box.top && y < box.bottom;
+  };
   const point = (event: PointerEvent, over: boolean) =>
     pictures.send({ type: "pointer", x: event.clientX, y: event.clientY, over });
+  ride?.addEventListener("pointermove", (event) => point(event, within(event)), {
+    passive: true,
+    signal,
+  });
+  // A click on the window opens the whole picture of the project, or closes it.
   ride?.addEventListener(
-    "pointermove",
+    "click",
     (event) => {
-      const box = window_!.getBoundingClientRect();
-      const { clientX: x, clientY: y } = event;
-      point(event, x > box.left && x < box.right && y > box.top && y < box.bottom);
+      if ((event.target as Element).closest("a, button, dialog, .j-panel") || !within(event))
+        return;
+      const track = tracks.find(({ el }) => el === ride)!;
+      const scene = track.scenes.find(({ el }) => el.hasAttribute("data-active"));
+      const slot = scene?.el.querySelector<HTMLElement>("[data-slot]");
+      // Only while the train stands.
+      if (!slot || !scene || scene.q < (scene.range[0] ? 0.2 : 0.02) || scene.q > 0.68) return;
+      const open = !slot.classList.contains("on");
+      held.set(scene.el, open);
+      pictures.send({
+        type: "open",
+        id: scene.el.dataset.project!,
+        open,
+        x: event.clientX,
+        y: event.clientY,
+      });
+      track.p = -1;
+      tick();
     },
-    { passive: true, signal },
+    { signal },
   );
   for (const end of ["pointerleave", "pointercancel"] as const)
     ride?.addEventListener(end, (event) => point(event, false), { signal });

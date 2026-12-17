@@ -1172,7 +1172,7 @@
 }
 
 /* 08:38 The lift */
-.j-display,
+.j-level,
 .j-buttons {
   display: none;
 }
@@ -1185,9 +1185,12 @@
   padding: 30px var(--edge) 60px;
 }
 
-.j-floors li {
+.j-floors .j-words {
   display: grid;
   gap: 8px;
+}
+
+.j-floors li {
   max-width: 480px;
   padding: 24px 26px 26px;
   background: #fff;
@@ -1343,6 +1346,21 @@
 
   .j-head nav {
     gap: 13px;
+  }
+
+  /* The narrowest phones: the name stays in one line. */
+  @media (max-width: 374px) {
+    .j-head > * {
+      white-space: nowrap;
+    }
+
+    .j-head nav {
+      gap: 11px;
+    }
+
+    .journey .j-head :is(.j-text, .j-liquid, .ibtn) {
+      font-size: 14px;
+    }
   }
 
   /* In the narrow header the short version is a plain word. */

@@ -122,8 +122,14 @@
     }
 
     /* 05:11 */
+    /* Two lines, so that the words stay left of the bright gate. */
     .j-hero .j-status {
+      max-width: 26em;
       opacity: 0;
+      text-shadow:
+        0 0 3px rgb(8 12 19 / 0.95),
+        0 0 8px rgb(8 12 19 / 0.95),
+        0 0 18px rgb(8 12 19 / 0.95);
       transition: opacity 0.7s 0.5s;
     }
 
@@ -195,6 +201,13 @@
       padding: 0;
     }
 
+    /* The lights of the cars pass behind these words. */
+    #strasse .j-top p {
+      text-shadow:
+        0 0 4px rgb(8 12 19 / 0.8),
+        0 0 14px rgb(8 12 19 / 0.8);
+    }
+
     .j-lines p {
       position: absolute;
       left: 0;
@@ -250,10 +263,51 @@
       transform: none;
     }
 
-    /* 06:42: the painter puts the flaps of the picture exactly behind this box */
+    /* 06:42: the camera turns to the board. The painter puts its flaps exactly behind this box;
+       the picture around it is 4.3026 times as wide and has to fill the window. */
     .j-board {
-      top: calc(50vh - var(--cover) * 0.13457);
+      --board: calc(var(--cover) * 0.395);
+
+      left: calc(max(52vw, 100vw - var(--cover) * 0.4555) - var(--board) / 2);
+      top: min(37vh, calc(var(--board) * 0.59));
+      grid-template-rows: repeat(7, minmax(0, 1fr));
+      width: var(--board);
+      height: calc(var(--board) * 0.41817);
       transition-duration: 0.25s;
+    }
+
+    .j-board h2 .j-flaps {
+      display: none;
+    }
+
+    .j-board-title {
+      left: -10vw;
+      right: -10vw;
+      bottom: calc(100% + var(--board) * 0.1);
+      width: auto;
+      height: auto;
+      clip-path: none;
+      font-size: clamp(21px, 3vw, 54px);
+      letter-spacing: -0.02em;
+      line-height: 1.08;
+      text-align: center;
+      text-shadow:
+        0 0 4px rgb(8 12 19 / 0.8),
+        0 0 22px rgb(8 12 19 / 0.95);
+    }
+
+    .j-board ol {
+      grid-row: 1 / -1;
+    }
+
+    .j-board > p {
+      top: calc(100% + var(--board) * 0.07 + 12px);
+      font-weight: 600;
+      text-shadow:
+        0 0 3px rgb(8 12 19 / 0.95),
+        0 0 7px rgb(8 12 19 / 0.95),
+        0 0 12px rgb(8 12 19 / 0.95),
+        0 0 24px rgb(8 12 19 / 0.95);
     }
 
     /* 07:02 to 08:02: the window of the train, as the painter shows it */
@@ -269,6 +323,11 @@
 
     .j-track[data-live] .j-window {
       pointer-events: auto;
+      cursor: pointer;
+    }
+
+    .j-slot {
+      cursor: pointer;
     }
 
     .j-outside {
@@ -327,9 +386,13 @@
       bottom: auto;
     }
 
+    /* The sill of the train window is bright in places, so this hint has its own ground. */
     .j-hint-pixels {
       display: block;
-      bottom: clamp(16px, 3vh, 30px);
+      bottom: clamp(12px, 2.4vh, 24px);
+      padding: 7px 15px;
+      border-radius: 999px;
+      background: rgb(8 12 19 / 0.78);
     }
 
     .j-entry-line {
@@ -367,6 +430,11 @@
 
     .j-route.on path {
       stroke-dashoffset: 0;
+    }
+
+    /* A click has opened the picture before the route was through. */
+    #touren:has(.j-slot.on) .j-route {
+      opacity: 0;
     }
 
     .j-source {
@@ -442,59 +510,53 @@
     }
 
     /* 08:38 */
-    .j-cover {
-      --cabin: max(100vw, calc(var(--cover) * 0.78));
+    /* The screen comes down from the ceiling on two rods and ends above the handrail. */
+    .j-screen {
+      --frame: 12px;
 
       position: absolute;
-      left: 50%;
-      top: 50vh;
-      width: var(--cabin);
-      aspect-ratio: 16 / 9;
+      z-index: 4;
+      left: max(calc(var(--edge) + 2.4vw), calc(50vw - var(--cover) * 0.385));
+      bottom: calc(50vh - var(--cover) * 0.056);
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) auto;
+      width: min(48vw, 700px);
+      height: min(calc(var(--cover) * 0.235), 420px);
+      border: var(--frame) solid transparent;
+      border-radius: 20px;
+      background:
+        linear-gradient(118deg, rgb(255 255 255 / 0.09) 0 24%, transparent 24.3%) padding-box,
+        radial-gradient(130% 150% at 12% 0, #1b3550, #0c1724 58%, #080f18) padding-box,
+        linear-gradient(165deg, #7d838a, #24282d 16%, #14171a 62%, #4a4f55) border-box;
+      box-shadow:
+        0 0 0 1px rgb(0 0 0 / 0.5),
+        0 34px 70px rgb(10 14 20 / 0.42);
+      color: var(--day);
+      transition:
+        translate 0.85s cubic-bezier(0.2, 0.75, 0.2, 1),
+        opacity 0.25s;
+      translate: 0 -82vh;
+    }
+
+    .j-screen.on {
+      translate: none;
+    }
+
+    .j-screen::before {
+      content: "";
+      position: absolute;
+      left: 30%;
+      right: 30%;
+      bottom: calc(100% + var(--frame));
+      height: 60vh;
+      border: solid #6d7278;
+      border-width: 0 5px;
       pointer-events: none;
-      translate: -50% -50%;
     }
 
-    .j-display {
-      position: absolute;
-      left: 50%;
-      top: 5.2%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.35em;
-      width: 11.7%;
-      height: 6.4%;
-      border-radius: calc(var(--cabin) * 0.004);
-      background: #0e0d0e;
-      color: #ffb45c;
-      font-size: calc(var(--cabin) * 0.026);
-      font-stretch: 118%;
-      font-variant-numeric: tabular-nums;
-      font-weight: 620;
-      line-height: 1;
-      text-shadow: 0 0 0.5em rgb(255 150 50 / 0.7);
-      translate: -50% -50%;
-    }
-
-    .j-display i {
-      width: 0.62em;
-      height: 0.58em;
-      background: currentcolor;
-      clip-path: polygon(50% 0, 100% 100%, 0 100%);
-    }
-
-    #aufzug .j-top {
-      z-index: 5;
-      right: auto;
-      width: min(30vw, 460px);
-      margin: clamp(104px, 16vh, 160px) 0 0 calc(var(--edge) + 1.4vw);
-      padding: 22px 24px 24px;
-      background: var(--day);
-      color: var(--ink);
-    }
-
-    #aufzug .j-top h2 {
-      font-size: clamp(25px, 2.3vw, 42px);
+    .j-levels {
+      position: relative;
+      overflow: hidden;
     }
 
     .j-floors {
@@ -502,52 +564,157 @@
       inset: 0;
       display: block;
       padding: 0;
-      color: var(--ink);
       pointer-events: none;
     }
 
-    .j-floors li {
+    #aufzug .j-top,
+    .j-track .j-floors li {
       position: absolute;
-      right: calc(var(--edge) + 92px);
-      top: 52%;
-      width: min(34vw, 500px);
-      opacity: 0;
-      transform: translate3d(0, 92vh, 0);
+      inset: 0;
+      display: grid;
+      grid-template-columns: clamp(92px, 10vw, 168px) minmax(0, 1fr);
+      align-items: center;
+      gap: clamp(14px, 1.8vw, 30px);
+      width: auto;
+      max-width: none;
+      padding: 0 clamp(16px, 2vw, 34px);
+      background: none;
+      box-shadow: none;
+      color: inherit;
+      visibility: hidden;
     }
 
-    .j-floors li[data-active] {
-      opacity: 1;
+    #aufzug .j-top[data-active],
+    .j-track .j-floors li[data-active] {
+      visibility: visible;
     }
 
     .j-track[data-live] .j-floors li[data-active] {
       pointer-events: auto;
     }
 
-    .j-buttons {
-      position: absolute;
-      z-index: 6;
-      right: var(--edge);
-      top: 52%;
+    .j-level {
       display: grid;
+      justify-items: center;
+      gap: 0.12em;
+      color: #ffb45c;
+      font-size: clamp(74px, 8.4vw, 138px);
+      font-stretch: 118%;
+      font-variant-numeric: tabular-nums;
+      font-weight: 640;
+      line-height: 0.82;
+      text-shadow: 0 0 0.28em rgb(255 150 50 / 0.45);
+    }
+
+    .j-level::before {
+      content: "";
+      width: 0.19em;
+      height: 0.175em;
+      background: currentcolor;
+      clip-path: polygon(50% 0, 100% 100%, 0 100%);
+    }
+
+    .j-screen .j-words {
+      display: grid;
+      gap: 7px;
+    }
+
+    .j-screen small {
+      color: #ffb45c;
+    }
+
+    .j-screen :is(h2, h3) {
+      max-width: none;
+      font-size: clamp(22px, 2.2vw, 36px);
+      line-height: 1.08;
+    }
+
+    .j-screen .j-words p {
+      max-width: none;
+      margin: 0;
+      font-size: clamp(15px, 1.15vw, 18px);
+    }
+
+    .j-screen .j-actions {
+      margin-top: 10px;
+    }
+
+    .j-screen .j-meta {
+      color: inherit;
+    }
+
+    .j-buttons {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(10, minmax(0, 1fr));
       gap: 6px;
-      color: var(--ink);
-      translate: 0 -50%;
+      padding: 10px 12px 12px;
+      border-top: 1px solid rgb(255 255 255 / 0.16);
     }
 
     .j-buttons a {
       display: grid;
       place-items: center;
-      width: 44px;
       height: 44px;
-      border-radius: 50%;
-      background: linear-gradient(#fdfcfa, #d9d4cb);
-      box-shadow: 0 2px 5px rgb(0 0 0 / 0.35);
+      border-radius: 8px;
+      background: rgb(255 255 255 / 0.1);
       font-weight: 650;
       text-decoration: none;
     }
 
     .j-buttons a:hover {
+      background: rgb(255 255 255 / 0.24);
+    }
+
+    .j-buttons a[aria-current] {
       background: var(--lamp);
+      color: var(--ink);
+    }
+
+    @media (max-aspect-ratio: 1) {
+      .j-screen {
+        width: 70vw;
+      }
+    }
+
+    @media (max-height: 660px) {
+      .j-screen {
+        top: 84px;
+        bottom: auto;
+        height: 300px;
+      }
+
+      .j-level {
+        font-size: 74px;
+      }
+    }
+
+    /* Phones on their side: the clock has the left corner. */
+    @media (max-height: 480px) {
+      .j-screen {
+        --frame: 8px;
+
+        left: 160px;
+        top: 62px;
+        width: calc(100vw - 160px - var(--edge));
+        height: calc(100vh - 74px);
+      }
+
+      .j-screen :is(h2, h3) {
+        font-size: 21px;
+      }
+
+      .j-screen .j-actions {
+        margin-top: 4px;
+      }
+
+      .j-buttons {
+        padding: 6px 8px;
+      }
+
+      .j-buttons a {
+        height: 36px;
+      }
     }
 
     /* 08:52: the door stands right of the middle, the words have the wall on the left */
@@ -897,57 +1064,87 @@
       font-size: 14px;
     }
 
-    /* The header covers the display of the cabin, so it stands below it. */
-    .j-display {
-      top: calc(50% - 50vh + 84px);
-      width: 96px;
-      height: 44px;
-      border: 3px solid #78706a;
-      border-radius: 8px;
-      background: #0e0d0e;
-      font-size: 25px;
-    }
+    .j-screen {
+      --frame: 8px;
 
-    #aufzug .j-top {
+      left: 12px;
+      right: 12px;
+      top: 118px;
+      bottom: auto;
       width: auto;
-      margin: 122px 12px 0;
-      padding: 16px 18px;
+      height: calc(50vh + var(--cover) * 0.07 - 118px);
+      max-height: 460px;
+      border-radius: 16px;
     }
 
-    #aufzug .j-top h2 {
+    #aufzug .j-top,
+    .j-track .j-floors li {
+      grid-template-columns: minmax(0, 1fr);
+      align-content: center;
+      gap: 14px;
+      margin: 0;
+      padding: 0 18px;
+    }
+
+    .j-level {
+      justify-content: start;
+      font-size: clamp(54px, 11vh, 96px);
+    }
+
+    .j-screen :is(h2, h3) {
       font-size: 22px;
     }
 
-    #aufzug .j-flip.on ~ .j-top {
-      opacity: 0;
-      pointer-events: none;
+    .j-screen .j-actions {
+      margin-top: 6px;
     }
 
-    .j-floors li {
-      left: 12px;
-      right: 12px;
-      top: 62%;
-      width: auto;
-      max-width: none;
-      padding: 18px 20px 20px;
+    @media (max-height: 760px) {
+      #aufzug .j-top,
+      .j-track .j-floors li {
+        grid-template-columns: 54px minmax(0, 1fr);
+        gap: 10px;
+        padding: 0 11px;
+      }
+
+      .j-level {
+        justify-content: center;
+        font-size: 64px;
+      }
+
+      .j-screen :is(h2, h3) {
+        font-size: 20px;
+      }
+
+      /* Both actions of a certificate fit next to each other. */
+      .j-screen .j-actions {
+        gap: 8px 12px;
+      }
+
+      .j-screen :is(.j-liquid, .j-text) {
+        min-height: 46px;
+        font-size: 15px;
+      }
+
+      .j-screen .j-liquid {
+        padding: 0 15px;
+      }
+    }
+
+    @media (max-height: 620px) {
+      .j-screen {
+        top: 108px;
+        height: 290px;
+      }
     }
 
     .j-buttons {
-      left: 12px;
-      right: 12px;
-      top: auto;
-      bottom: 14px;
-      grid-template-columns: repeat(9, 1fr);
-      gap: 4px;
-      translate: none;
+      gap: 3px;
+      padding: 8px 8px 9px;
     }
 
     .j-buttons a {
-      width: 100%;
-      max-width: 40px;
-      height: auto;
-      aspect-ratio: 1;
-      justify-self: center;
+      border-radius: 6px;
     }
 
     #tuer .j-plate {
@@ -998,7 +1195,7 @@
   }
 }
 
-/* Upright screens: the camera turns to the board on the platform, until it fills the width. */
+/* Upright screens: the board fills the width. */
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (max-width: 799px),
   (prefers-reduced-motion: no-preference) and (scripting: enabled) and (max-aspect-ratio: 1) {
   .journey:not([data-plain]) {
@@ -1008,33 +1205,12 @@
 
       left: calc(50% - var(--board) / 2);
       top: calc(var(--board) * 0.59026);
-      grid-template-rows: repeat(7, minmax(0, 1fr));
-      width: var(--board);
-      height: calc(var(--board) * 0.41817);
-    }
-
-    .j-board h2 .j-flaps {
-      display: none;
     }
 
     .j-board-title {
       left: 4vw;
       right: 4vw;
-      bottom: calc(100% + var(--board) * 0.1);
-      width: auto;
-      height: auto;
-      clip-path: none;
       font-size: clamp(21px, 5.6vw, 40px);
-      letter-spacing: -0.02em;
-      line-height: 1.08;
-      text-align: center;
-      text-shadow:
-        0 0 4px rgb(8 12 19 / 0.8),
-        0 0 22px rgb(8 12 19 / 0.95);
-    }
-
-    .j-board ol {
-      grid-row: 1 / -1;
     }
 
     /* Down on the dark platform. */

@@ -14,11 +14,11 @@ export interface Mood {
   pointer: readonly [number, number];
   /** 1 while the pointer is over the train window. */
   hover: number;
+  /** Pictures of projects that a click has opened or closed, and the place of that click. */
+  opened: Partial<Record<string, { open: number; from: readonly [number, number] }>>;
   /** Way of the scrolling during this frame, as a share of the current track. */
   step: number;
   phone: boolean;
-  /** Taller than wide, like phones and tablets held upright. */
-  upright: boolean;
 }
 
 export interface Scene {
@@ -152,7 +152,16 @@ export const WORLDS: readonly World[] = [
 /** Share of a scene in which the train leaves, and in which it arrives at the next one. */
 export const LEAVE = 0.19;
 /** Distance from one world to the next in widths of the window. */
-const FAR = 2.7;
+const FAR = 2;
+
+/** What passes between one world and the next: it gets lighter from gap to gap. */
+const LANDS = ["valley", "land-river", "land-field", "land-forest", "land-meadow", "world-tunnel"];
+
+/**
+ * Where a world meets the land, a group of trees stands close to the track and covers the seam.
+ * It passes quicker than the land, just so much that it is out of sight while the train stands.
+ */
+const TREES = ["trees-1", "trees-2"] as const;
 
 /** How far the train has come, counted in worlds: it stands at whole numbers. */
 export function trainAt(p: number, count = WORLDS.length): number {
@@ -164,8 +173,15 @@ export function trainAt(p: number, count = WORLDS.length): number {
   return k;
 }
 
-/** How far the screenshot of a scene has opened at position `s` within the scene. */
-export const openAt = (s: number) => up(s, 0.23, 0.36) - up(s, 0.68, 0.78);
+/** How far the screenshot of a scene has opened by scrolling at position `s` within the scene. */
+export const openAt = (s: number) => up(s, 0.23, 0.36) - closeAt(s);
+/** Before the train leaves, the picture closes again, however it has been opened. */
+const closeAt = (s: number) => up(s, 0.68, 0.78);
+
+/** 1 while the train stands at a world, 0 while it is on its way. */
+const standing = (s: number, index: number) =>
+  way(s, index ? LEAVE : 0, index ? LEAVE + 0.02 : 0.02) -
+  (index < WORLDS.length - 1 ? way(s, 0.98 - LEAVE, 1 - LEAVE) : 0);
 
 /** The window is a little closer on wide screens; on others its frame stays in view. */
 const closeness = (stage: Stage) => clamp((stage.width * 1.2) / stage.cover.width, 1, 1.13);
@@ -192,7 +208,7 @@ function paintTrain(stage: Stage, p: number, mood: Mood) {
   const clip: Box = mood.phone
     ? { x: 10, y: 106, width: stage.width - 20, height: stage.height * 0.4 }
     : window;
-  const at = trainAt(p);
+  const at = Math.min(trainAt(p), count - 1);
   const speed = trainAt(p + mood.step) - at;
   const far = FAR * clip.width;
   // Half of the way during one frame, like the shutter of a film camera.
@@ -200,57 +216,75 @@ function paintTrain(stage: Stage, p: number, mood: Mood) {
   const u = clamp(p) * count;
   const index = Math.min(count - 1, Math.floor(u));
   const s = u - index;
-
-  // The land between two worlds.
   const gap = Math.floor(at);
-  if (at > gap) {
-    const from = clip.x + (gap - at) * far + clip.width * 0.98;
-    const width = far - clip.width * 0.96;
-    const tunnel = gap === count - 2;
-    const name = tunnel ? "world-tunnel" : "valley";
-    const copies = width / (clip.height * (tunnel ? 16 / 9 : 21 / 9));
+  const moving = at > gap;
+  // On a wide screen the frame of the window covers the edge of a world, on a phone nothing does.
+  const side = mood.phone ? 0.06 : 0;
+
+  if (moving) {
+    // The land between two worlds is one picture, from the edge of one world to the next.
+    const under = 0.03;
+    const x = clip.x + (gap - at) * far + clip.width * (1 + side - under);
+    const width = far - clip.width * (1 + 2 * (side - under));
+    const name = LANDS[gap]!;
     stage.picture(
       name,
-      { x: from, y: clip.y, width, height: clip.height },
-      { part: [gap * 0.37, 0, copies, 1], blur: blur / (width / clip.width), clip },
+      { x, y: clip.y, width, height: clip.height },
+      { blur: blur / (width / clip.width), clip },
     );
   }
   for (const k of [gap, gap + 1]) {
     const world = WORLDS[k];
     if (!world) continue;
     const x = clip.x + (k - at) * far;
-    if (x > clip.x + clip.width * 1.3 || x < clip.x - clip.width * 1.3) continue;
-    paintWorld(stage, world, { ...clip, x }, clip, at === k ? 0 : blur, k === index ? s : 0, mood);
+    if (Math.abs(x - clip.x) > clip.width * (1 + side)) continue;
+    paintWorld(stage, world, { ...clip, x }, clip, side, moving ? blur : null, {
+      ...mood,
+      s: k === index ? s : 0,
+      hover: k === index ? mood.hover * standing(s, index) : 0,
+    });
   }
-  // Masts close to the track pass much quicker.
-  if (at > gap)
-    for (const place of [0.38, 0.56, 0.8]) {
-      const x = clip.x + clip.width / 2 + (gap + place - at) * far * 1.9;
-      const width = clip.width * 0.035 + blur * clip.width * 0.9;
-      stage.picture(
-        "valley",
-        { x: x - width / 2, y: clip.y, width, height: clip.height },
-        { dim: 1, alpha: mix(0.95, 0.5, blur / 0.16), feather: [0.4, 0.4], clip },
+  if (moving) {
+    const middle = clip.x + clip.width / 2;
+    const size = Math.max(clip.width * 0.62, clip.height * 1.12);
+    const reach = size / clip.width;
+    const lead = mood.phone ? 0.02 + reach * 0.77 : reach * 0.88;
+    for (const [seam, name] of [
+      [gap - at, TREES[gap % 2]!],
+      [gap + 1 - at, TREES[(gap + 1) % 2]!],
+    ] as const) {
+      // Within the tunnel there are no trees.
+      if (seam > 0 && LANDS[gap] === "world-tunnel") continue;
+      const edge = seam * FAR + (seam > 0 ? -0.5 - side : 0.5 + side);
+      const x = middle + edge * (1 + lead) * clip.width;
+      if (Math.abs(x - middle) > (clip.width + size) / 2) continue;
+      stage.cutOut(
+        name,
+        { x: x - size / 2, y: clip.y + (clip.height - size) / 2, width: size, height: size },
+        { clip },
       );
     }
+  }
   if (!mood.phone) stage.cutOut("train", frame, {}, PANE);
   stage.veil([TOP, 0, 0], NIGHT);
 }
 
+/** One world in the window. While the train moves, `blur` is a number and the edges are soft. */
 function paintWorld(
   stage: Stage,
   world: World,
   box: Box,
   clip: Box,
-  blur: number,
-  s: number,
-  mood: Mood,
+  side: number,
+  blur: number | null,
+  mood: Mood & { s: number },
 ) {
+  const { s, hover } = mood;
   const change =
     world.id === "agenten" ? mood.released : world.id === "blockhaus" ? up(s, 0.12, 0.3) : 0;
-  const words = mood.phone ? 0 : 0.86;
-  // Beyond its edges a world goes on mirrored and dissolves in the land.
-  const side = blur > 0 || box.x !== clip.x ? 0.32 : 0;
+  // Dark behind the words, as long as the world stands in the window.
+  const offset = Math.abs(box.x - clip.x) / clip.width;
+  const words = mood.phone ? 0 : 0.86 * (1 - clamp(offset * 2.2));
   const wide: Box = {
     ...box,
     x: box.x - box.width * side,
@@ -260,16 +294,18 @@ function paintWorld(
   const scale = size ? Math.max(box.width / size.width, box.height / size.height) : 1;
   const w = size ? box.width / (size.width * scale) : 1;
   const h = size ? box.height / (size.height * scale) : 1;
+  // The picture never ends within the box: there is no other side of it to be seen.
+  const spare = w * side;
   const part = [
-    (1 - w) * world.focus[0] - w * side,
+    clamp((1 - w) * world.focus[0], spare, Math.max(spare, 1 - w - spare)) - spare,
     (1 - h) * world.focus[1],
-    w * (1 + side * 2),
+    w + 2 * spare,
     h,
   ] as const;
   const look: Look = {
     part,
-    blur: blur / (1 + side * 2),
-    feather: side ? [0.16, 0.16] : [0, 0],
+    blur: (blur ?? 0) / (1 + side * 2),
+    feather: blur === null ? [0, 0] : [0.02, 0.02],
     shade: [0, 0, words],
     clip,
   };
@@ -278,22 +314,32 @@ function paintWorld(
       ? stage.pair(world.front, world.other, { blend: change }, wide, { ...look, ...extra })
       : stage.picture(world.front, wide, { ...look, ...extra });
   const slot = mood.slots[world.id];
-  const open = slot ? openAt(s) : 0;
-  const hover = side ? 0 : mood.hover;
+  // Whoever has opened or closed the picture with a click decides; otherwise the scrolling does.
+  const own = mood.opened[world.id];
+  const open = !slot
+    ? 0
+    : own
+      ? own.open * Math.min(standing(s, WORLDS.indexOf(world)), 1 - closeAt(s))
+      : openAt(s);
   front(hover > 0.01 ? { tint: [1.5, 0.92, 0.5], dim: 0.45 * hover } : {});
   if (!slot || (open <= 0 && hover <= 0.01)) return;
   const shot: Look = { focus: [0, 0], clip };
   if (world.shotOther) stage.pair(world.shot, world.shotOther, { slats: mood.dark }, slot, shot);
   else stage.picture(world.shot, slot, shot);
   if (open >= 1 && hover <= 0.01) return;
-  stage.cells(world.front, world.other ?? null, change, clip, look, {
+  stage.cells(world.front, world.other ?? null, change, wide, look, {
     region: slot,
     open,
+    from: own ? own.from : null,
     pointer: mood.pointer,
+    reach: LENS,
     strength: hover,
-    size: mood.phone ? 13 : 17,
+    size: mood.phone ? 13 : 12,
   });
 }
+
+/** Radius in CSS pixels in which the pointer looks behind the picture. */
+const LENS = 78;
 
 /* ---- 08:12 the facade ---- */
 
@@ -368,31 +414,6 @@ export function facadeView(stage: Stage, p: number, { phone, slots }: Mood) {
   return view;
 }
 
-/* ---- 08:38 the lift ---- */
-
-/**
- * Shows a film of the lift. On windows that are not as wide as the film the cabin is fitted to the
- * width, so that its doors, buttons and display stay in view; ceiling and floor are drawn out.
- */
-function cabin(stage: Stage, name: string, t: number, fit: number, phone: boolean) {
-  const { width, height, cover } = stage;
-  const wide = phone ? cover.width : mix(cover.width, Math.max(width, cover.width * 0.78), fit);
-  const box = {
-    x: (width - wide) / 2,
-    y: (height - (wide * 9) / 16) / 2,
-    width: wide,
-    height: (wide * 9) / 16,
-  };
-  if (box.y > 0.5) {
-    const ceiling = { ...box, y: 0, height: box.y + box.height * 0.012 };
-    const bottom = box.y + box.height * 0.972;
-    stage.film(name, t, ceiling, { ...BRIGHT, part: [0, 0, 1, 0.012] });
-    stage.film(name, t, box, BRIGHT);
-    const floor = { ...box, y: bottom, height: height - bottom };
-    stage.film(name, t, floor, { ...BRIGHT, part: [0, 0.972, 1, 0.028] });
-  } else stage.film(name, t, box, BRIGHT);
-}
-
 /* ---- 08:52 the door ---- */
 
 export function doorBox(stage: Stage, phone: boolean): Box {
@@ -404,36 +425,40 @@ export function doorBox(stage: Stage, phone: boolean): Box {
 
 /* ---- all scenes in their order ---- */
 
-/** The flaps of the board in the still of the platform and at the end of the film, as shares. */
-const FLAPS = {
-  platform: { x: 0.61504, y: 0.24389, width: 0.23242 },
-  board: { x: 0.27183, y: 0.26076, width: 0.4595 },
-} as const;
+/** The flaps of the board in the still of the platform, as shares of the picture. */
+const FLAPS = { x: 0.61504, y: 0.24389, width: 0.23242 } as const;
+/** The part of the platform around the board that exists as a sharper picture. */
+const NEAR = { x: 0.4, y: 0, width: 0.6, height: 0.66 } as const;
 
-/** Place of a picture in which the flaps lie exactly behind the letters of the page. */
-function behindLetters(stage: Stage, { slots }: Mood, picture: keyof typeof FLAPS): Box {
-  const flaps = FLAPS[picture];
+/** Place of the platform in which the flaps lie exactly behind the letters of the page. */
+function behindLetters(stage: Stage, { slots }: Mood): Box {
   const { board } = slots;
   if (!board) return stage.cover;
-  const width = board.width / flaps.width;
+  const width = board.width / FLAPS.width;
   const height = (width * 9) / 16;
-  return { x: board.x - flaps.x * width, y: board.y - flaps.y * height, width, height };
+  return { x: board.x - FLAPS.x * width, y: board.y - FLAPS.y * height, width, height };
 }
 
 /**
- * On an upright screen the camera only turns to the board, until it fills the width. On the way the
- * flaps that stood open fall shut.
+ * The camera stands on the platform, turns to the board and comes a little closer. Nothing else
+ * moves; only the flaps that stood open fall shut on the way.
  */
 function turnToBoard(stage: Stage, t: number, mood: Mood) {
-  const box = between(stage.cover, behindLetters(stage, mood, "platform"), t);
+  const box = between(stage.cover, behindLetters(stage, mood), t);
   const look = { ...PLAIN, dim: 0.24 * t };
   stage.pair("platform", "platform-shut", { blend: up(t, 0.4, 0.85) }, box, look);
-}
-
-/** On a wide screen the film goes up to the board. */
-function goToBoard(stage: Stage, t: number, mood: Mood) {
-  const box = between(stage.cover, behindLetters(stage, mood, "board"), up(t, 0.6, 1));
-  stage.film("board", t, box, PLAIN);
+  const sharp = way(t, 0.85, 1);
+  if (sharp > 0)
+    stage.picture(
+      "board",
+      {
+        x: box.x + box.width * NEAR.x,
+        y: box.y + box.height * NEAR.y,
+        width: box.width * NEAR.width,
+        height: box.height * NEAR.height,
+      },
+      { ...look, alpha: sharp },
+    );
 }
 
 export const SCENES: Record<string, Scene> = {
@@ -479,35 +504,22 @@ export const SCENES: Record<string, Scene> = {
   },
   "to-platform": leg("platform", 0, 0.96),
   "to-board": {
-    films: [["board", 0.02, 1]],
-    pictures: ["platform", "platform-shut"],
-    paint: (stage, p, mood) => {
-      if (mood.upright) return turnToBoard(stage, up(p, 0.02, 0.95), mood);
-      goToBoard(stage, way(p, 0.015, 0.985), mood);
-    },
+    pictures: ["platform", "platform-shut", "board"],
+    paint: (stage, p, mood) => turnToBoard(stage, up(p, 0.02, 0.95), mood),
   },
   bahnsteig: {
-    films: [["board", 1, 1]],
-    pictures: ["board", "platform", "platform-shut"],
-    paint: (stage, p, mood) => {
-      if (mood.upright) return turnToBoard(stage, 1, mood);
-      const sharp = way(p, 0, 0.04) - way(p, 0.96, 1);
-      if (sharp < 1) goToBoard(stage, 1, mood);
-      stage.picture("board", behindLetters(stage, mood, "board"), { ...PLAIN, alpha: sharp });
-    },
+    pictures: ["platform", "platform-shut", "board"],
+    paint: (stage, _, mood) => turnToBoard(stage, 1, mood),
   },
   "to-train": {
-    films: [
-      ["board", 1, 0],
-      ["boarding", 0, 1],
-    ],
-    pictures: ["platform", "platform-shut"],
+    films: [["boarding", 0, 1]],
+    pictures: ["platform", "platform-shut", "board"],
     paint: (stage, p, mood) => {
+      // The camera turns back to where it stood; then the train comes in.
       const back = 0.27;
       if (p < back) {
-        if (mood.upright) turnToBoard(stage, 1 - up(p, 0.01, back), mood);
-        else goToBoard(stage, 1 - way(p, 0.01, back), mood);
-        if (p > back * 0.6) stage.warm("boarding", 0);
+        turnToBoard(stage, 1 - up(p, 0.01, back), mood);
+        if (p > back * 0.4) stage.warm("boarding", 0);
         return;
       }
       const box = scaled(stage.cover, mix(1, closeness(stage), up(p, 0.72, 0.97)), stage);
@@ -515,7 +527,7 @@ export const SCENES: Record<string, Scene> = {
     },
   },
   "live-ticker": {
-    pictures: ["train", "valley"],
+    pictures: ["train", ...LANDS, ...TREES],
     part: (p) => {
       const at = Math.min(WORLDS.length - 1, Math.floor(clamp(p) * WORLDS.length));
       return [at, at + 1, at - 1].flatMap((index) => {
@@ -527,12 +539,17 @@ export const SCENES: Record<string, Scene> = {
     },
     paint: paintTrain,
   },
+  /**
+   * The train leaves the tunnel and stops. The camera goes along the wall to the door, the door
+   * opens, and the way leads out to the street in front of the house.
+   */
   "to-city": {
     films: [["city", 0, 1]],
     paint: (stage, p) => {
-      const dusk = up(p, 0.62, 0.95);
-      const box = scaled(stage.cover, mix(closeness(stage), 1, up(p, 0.02, 0.4)), stage);
-      stage.film("city", way(p, 0.015, 0.985), box, {
+      // The light outside ends up as blue as in the picture in which the windows light up.
+      const dusk = 0.35 * up(p, 0.03, 0.2) + 0.65 * up(p, 0.55, 0.97);
+      const box = scaled(stage.cover, mix(closeness(stage), 1, up(p, 0.02, 0.2)), stage);
+      stage.film("city", way(p, 0.01, 0.99), box, {
         ...PLAIN,
         tint: [mix(1, 0.438, dusk), mix(1, 0.475, dusk), mix(1, 0.567, dusk)],
       });
@@ -548,7 +565,7 @@ export const SCENES: Record<string, Scene> = {
       ["entrance", 0, 1],
       ["cabin", 0, 1],
     ],
-    paint: (stage, p, mood) => {
+    paint: (stage, p) => {
       const change = 0.64;
       if (p < change) {
         // Outside it is still dark, inside it is bright; the words change in between (data-dawn).
@@ -558,18 +575,17 @@ export const SCENES: Record<string, Scene> = {
           : { ...BRIGHT, shade: [0.75 * up(p, 0.37, 0.5), 0, 0] };
         stage.film("entrance", way(p, 0.01, change), stage.cover, look);
         if (p > change * 0.7) stage.warm("cabin", 0);
-      } else cabin(stage, "cabin", way(p, change, 0.985), up(p, change + 0.06, 0.98), mood.phone);
+      } else stage.film("cabin", way(p, change, 0.985), stage.cover, BRIGHT);
     },
   },
   aufzug: {
     films: [["lift", 0, 1]],
-    paint: (stage, p, mood) => cabin(stage, "lift", way(p, 0.07, 0.965), 1, mood.phone),
+    paint: (stage, p) => stage.film("lift", way(p, 0.07, 0.965), stage.cover, BRIGHT),
   },
   "to-door": {
     films: [["corridor", 0, 1]],
     paint: (stage, p, mood) => {
       const t = way(p, 0.015, 0.985);
-      if (p < 0.3) return cabin(stage, "corridor", t, 1 - up(p, 0.04, 0.3), mood.phone);
       const end = mood.phone ? stage.cover : doorBox(stage, false);
       stage.film("corridor", t, between(stage.cover, end, up(p, 0.55, 0.97)), BRIGHT);
     },

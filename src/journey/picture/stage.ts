@@ -211,6 +211,8 @@ uniform vec4 box;
 uniform vec2 view, cells;
 uniform vec4 crop, region;
 uniform vec2 pointer;
+/* Place from which the picture opens; z is 0 if it opens everywhere at once. */
+uniform vec3 source;
 uniform float reach, strength, open;
 out vec2 uv;
 out float fade, across;
@@ -226,9 +228,10 @@ void main() {
   float near = strength * ease(clamp((1.0 - distance / reach) * 1.5 - random * 0.25, 0.0, 1.0));
   float inside = step(region.x, middle.x) * step(region.y, middle.y)
     * step(middle.x, region.x + region.z) * step(middle.y, region.y + region.w);
-  float opened = inside * ease(clamp(open * 1.8 - random * 0.8, 0.0, 1.0));
-  /* Around the pointer the picture opens; where it is open already, it comes back. */
-  float away = abs(opened - near);
+  float far = clamp(length(middle - source.xy) / max(region.z, region.w), 0.0, 1.0);
+  float late = source.z > 0.5 ? far * 0.75 + random * 0.25 : random;
+  float opened = inside * ease(clamp(open * 1.8 - late * 0.8, 0.0, 1.0));
+  float away = max(opened, near);
   float angle = random * 6.28318;
   vec2 way = near > opened * 0.5 && opened < 0.5
     ? from / distance
@@ -605,7 +608,11 @@ export class Stage {
     field: {
       region: Box;
       open: number;
+      /** Place from which the picture opens; without it the cells open at random. */
+      from: readonly [number, number] | null;
       pointer: readonly [number, number];
+      /** Radius around the pointer in which the cells give way. */
+      reach: number;
       strength: number;
       size: number;
     },
@@ -619,7 +626,9 @@ export class Stage {
     const crop = this.crop(a, box, look);
     const columns = Math.ceil(box.width / field.size);
     const rows = Math.ceil(box.height / field.size);
-    const { region, pointer, strength, open } = field;
+    const { region, pointer, strength, open, reach } = field;
+    const [sx, sy] = field.from ?? [0, 0];
+    const source = [sx, sy, field.from ? 1 : 0] as const;
     const left = look.shade?.[2] ?? 0;
     const { clip } = look;
     this.add(
@@ -634,7 +643,8 @@ export class Stage {
         gl.uniform2f(u.view!, this.width, this.height);
         gl.uniform4f(u.region!, region.x, region.y, region.width, region.height);
         gl.uniform2f(u.pointer!, ...pointer);
-        gl.uniform1f(u.reach!, 170);
+        gl.uniform3f(u.source!, ...source);
+        gl.uniform1f(u.reach!, reach);
         gl.uniform1f(u.strength!, strength);
         gl.uniform1f(u.open!, open);
         gl.uniform1f(u.leftShade!, left);
@@ -644,6 +654,7 @@ export class Stage {
       },
       ...[a.id, b.id, mixed, box.x, box.y, box.width, box.height, ...crop, columns, rows],
       ...[region.x, region.y, region.width, region.height, ...pointer, strength, open, left],
+      ...source,
     );
   }
 
@@ -741,7 +752,15 @@ export class Stage {
       for (const blur of [0, 0.1])
         this.draw(kind, blank, blank, 0.5, [0, 0, 1, 1], box, { blur, feather: [0.1, 0.1] });
     this.pictures.set("", blank);
-    const field = { region: box, open: 0.5, pointer: [0, 0] as const, strength: 1, size: 1 };
+    const field = {
+      region: box,
+      open: 0.5,
+      from: null,
+      pointer: [0, 0] as const,
+      reach: 1,
+      strength: 1,
+      size: 1,
+    };
     this.cells("", null, 0, box, {}, field);
     this.pictures.delete("");
     this.setPoints([new Float32Array(4), new Float32Array(4)]);

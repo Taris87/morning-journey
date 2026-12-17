@@ -159,9 +159,9 @@ test.describe("journey", () => {
     const painted = () =>
       page.locator(".j-board canvas").evaluate((element) => {
         const canvas = element as HTMLCanvasElement;
-        const height = Math.floor(canvas.height / 9);
+        const height = Math.floor(canvas.height / 7);
         const pen = canvas.getContext("2d")!;
-        const { data } = pen.getImageData(0, height * 8, canvas.width, height);
+        const { data } = pen.getImageData(0, height * 6, canvas.width, height);
         return data.filter((value, index) => index % 4 === 3 && value > 60).length / data.length;
       });
     expect(await painted()).toBe(0);
@@ -207,6 +207,10 @@ test.describe("journey", () => {
         });
       });
       expect(outside).toEqual([]);
+      // Before the way leads into the house, the notes are gone.
+      await goTo(page, "stadt", 0.92);
+      await expect.poll(() => visible(page, ".j-skills li:last-child")).toBe(0);
+      await expect.poll(() => visible(page, ".j-lit")).toBe(0);
     });
 
   test("the picture of a project stands still while the words are there", async ({ page }) => {
@@ -307,10 +311,36 @@ test.describe("journey", () => {
     );
   });
 
+  test("a click shows the whole picture of a project, and it does not come twice", async ({
+    page,
+  }) => {
+    await openFilm(page);
+    const slot = page.locator('[data-slot="touren"]');
+    await goTo(page, "live-ticker", 1.21 / PROJECTS.length);
+    await expect.poll(() => visible(page, "#touren .j-panel")).toBeGreaterThan(0.9);
+    const box = (await slot.boundingBox())!;
+    const { width, height } = page.viewportSize()!;
+    const at = [box.x / width, box.y / height, box.width / width, box.height / height] as const;
+    const click = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect.poll(() => light(page, ...at), { timeout: 15_000 }).toBeLessThan(300);
+    await click();
+    await expect.poll(() => light(page, ...at), { timeout: 15_000 }).toBeGreaterThan(420);
+    await goTo(page, "live-ticker", 1.5 / PROJECTS.length);
+    await expect(slot).toHaveClass(/\bon\b/);
+    await expect.poll(() => light(page, ...at), { timeout: 15_000 }).toBeGreaterThan(420);
+    await click();
+    await page.mouse.move(width / 2, 4);
+    await expect.poll(() => light(page, ...at), { timeout: 15_000 }).toBeLessThan(300);
+    await goTo(page, "live-ticker", 1.6 / PROJECTS.length);
+    await expect(slot).not.toHaveClass(/\bon\b/);
+    expect(await light(page, ...at)).toBeLessThan(300);
+  });
+
   test("the lift shows its floor", async ({ page }) => {
     await open(page, "#aufzug");
-    const floor = page.locator("[data-floor]");
+    const floor = page.locator(".j-buttons [aria-current]");
     await expect(floor).toHaveText("E");
+    await expect(page.getByRole("heading", { name: /Nach oben geht es/ })).toBeInViewport();
     // Everything is bright from here on, so the words of the header are dark.
     await expect(root(page)).toHaveAttribute("data-tone", "day");
     for (const [link, text] of [
@@ -319,8 +349,47 @@ test.describe("journey", () => {
     ] as const) {
       await page.getByRole("link", { name: new RegExp(link) }).click();
       await expect(floor).toHaveText(text);
+      // The document of this floor stands completely on the screen.
+      const rest = await page.locator(`#etage-${text}`).evaluate((level) => {
+        const screen = level.closest(".j-levels")!.getBoundingClientRect();
+        const words = level.querySelector(".j-words")!.getBoundingClientRect();
+        return [words.top - screen.top, screen.bottom - words.bottom].every((room) => room >= 0);
+      });
+      expect(rest).toBe(true);
     }
   });
+
+  for (const [width, height] of [
+    [375, 553],
+    [360, 660],
+    [390, 844],
+    [844, 390],
+    [1024, 600],
+    [1375, 983],
+  ] as const)
+    test(`every floor fits on the screen of the lift at ${width} × ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page, "#aufzug");
+      await expect(page.locator(".j-screen")).toHaveClass(/\bon\b/);
+      // Without the address of the documents a short note stands in the place of the button.
+      const tight = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>(".j-levels .j-words")].flatMap((words) => {
+          const button = words.querySelector(".j-liquid") ? 0 : 28;
+          const level = words.parentElement!;
+          const number = level.querySelector<HTMLElement>(".j-level")!;
+          const above = number.offsetTop + number.offsetHeight <= words.offsetTop;
+          const used = words.offsetHeight + button + (above ? number.offsetHeight + 14 : 0);
+          const lines = [...words.querySelectorAll(":scope > *")];
+          const inside = lines.every(({ scrollWidth, clientWidth, className }) =>
+            className ? true : scrollWidth <= clientWidth + 1,
+          );
+          return used <= level.clientHeight && inside
+            ? []
+            : [`${words.textContent}: ${used} of ${level.clientHeight}`];
+        }),
+      );
+      expect(tight).toEqual([]);
+    });
 
   test("the Tab key reaches every project and brings it on stage", async ({ page }) => {
     test.slow();
@@ -405,12 +474,14 @@ test.describe("journey", () => {
               if (hidden || opacity < 0.2) continue;
               const range = document.createRange();
               range.selectNodeContents(node);
+              // On the screen of the lift the words run in and out; it shows only a part of them.
+              const screen = parent.closest(".j-levels")?.getBoundingClientRect();
               for (const box of range.getClientRects())
                 if (
                   box.right > clock.left + 1 &&
                   box.left < clock.right - 1 &&
-                  box.bottom > clock.top + 1 &&
-                  box.top < clock.bottom - 1
+                  Math.min(box.bottom, screen?.bottom ?? Infinity) > clock.top + 1 &&
+                  Math.max(box.top, screen?.top ?? 0) < clock.bottom - 1
                 )
                   words.push(node.textContent!.trim().slice(0, 40));
             }
