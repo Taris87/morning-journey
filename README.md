@@ -1,30 +1,73 @@
-# Steven Cleveland – Digital Application
+# Morning Journey – Steven Cleveland’s Digital Application
 
-> **Scroll Edition:** a standalone copy of the digital application with scroll-linked animations, new scene images and a desk scene made of several image layers.
+A bilingual (German/English) job application that is told as one morning. It starts at 05:11 in a tyre factory and ends at 09:00 at the employer's table, and the visitor scrolls the whole way: the film stands still when the scrolling stops and runs backwards when it turns around.
 
-A bilingual (German/English) digital job application and portfolio. On desktop the site starts with a workplace scene whose monitor runs the application; on tablets and phones the application appears directly.
+The journey is the new version of the application and lives at `/de/journey` and `/en/journey`. Until it takes over, `/de` and `/en` show the scroll edition: on desktop a workplace scene whose monitor runs the application, on tablets and phones the application itself.
 
-**Website:** [steven-cleveland.vercel.app](https://steven-cleveland.vercel.app)
+**Website:** [steven-cleveland.vercel.app](https://steven-cleveland.vercel.app) (the scroll edition for now)
 
 ## Stack
 
 - Next.js (App Router), React, TypeScript (strict)
 - Tailwind CSS 4 (tokens and component styles in `src/styles/`)
-- Fonts DM Sans and Cascadia Code, self-hosted via `next/font/local` (OFL, licenses in `src/fonts/`); `font-display: swap` with measured fallback fonts (`src/styles/fonts.css`) so that the font swap barely shifts the page (large headings with their own fallback, `--font-display`)
+- The film of the journey is painted with WebGL2 and decoded with WebCodecs in a web worker, without an animation or 3D library
+- Fonts DM Sans, Cascadia Code and, in the journey, Archivo, self-hosted via `next/font/local` (OFL, licenses in `src/fonts/`); `font-display: swap` with measured fallback fonts (`src/styles/fonts.css`) so that the font swap barely shifts the page (large headings with their own fallback, `--font-display`)
 - Vitest (unit tests), Playwright (end-to-end tests), ESLint, Prettier
 - Hosting on Vercel
 
 ## Routes
 
-| Route                                | Content                                                         |
-| ------------------------------------ | --------------------------------------------------------------- |
-| `/`                                  | Redirect to `/de`                                               |
-| `/de`, `/en`                         | Application, always dark (desktop: monitor scene as start)      |
-| `/de/monitor`, `/en/monitor`         | Application inside the scene's monitor (always dark, `noindex`) |
-| `/de/datenschutz`, `/en/datenschutz` | Privacy policy                                                  |
-| `/de/impressum`, `/en/impressum`     | Legal notice                                                    |
+| Route                                | Content                                                                          |
+| ------------------------------------ | -------------------------------------------------------------------------------- |
+| `/`                                  | Redirect to `/de`                                                                |
+| `/de`, `/en`                         | Scroll edition of the application, always dark (desktop: monitor scene as start) |
+| `/de/journey`, `/en/journey`         | The morning journey (`noindex` until it replaces the scroll edition)             |
+| `/de/monitor`, `/en/monitor`         | Application inside the scene's monitor (always dark, `noindex`)                  |
+| `/de/datenschutz`, `/en/datenschutz` | Privacy policy                                                                   |
+| `/de/impressum`, `/en/impressum`     | Legal notice                                                                     |
 
-Texts live in `src/content/de.ts` and `src/content/en.ts`, projects and certificates in `src/content/projects.ts` and `src/content/documents.ts`.
+Texts live in `src/content/de.ts` and `src/content/en.ts`, the texts of the journey in `src/content/journey.ts`, projects and certificates in `src/content/projects.ts` and `src/content/documents.ts`.
+
+## The journey
+
+A small clock runs from 05:11 to 09:00 while the visitor scrolls from the factory hall to the table. The header holds a timetable that leads to every station and "In short" with the essentials and the CV. The stations and their times are set in `src/content/journey.ts`, the page is built from `src/components/journey/`.
+
+| Time           | Station                                         | Content                                                                                                            |
+| -------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 05:11          | Lights on (`#halle`)                            | name and role; the hall stays dark until a click, a key or scrolling switches on the light                         |
+| 05:20          | The tyre press (`#presse`)                      | the four layers of a tyre stand for four stations of the career                                                    |
+| 05:48          | The gate (`#tor`)                               | leaving the factory in 2024 and starting with Java                                                                 |
+| 06:10          | The road (`#strasse`)                           | the retraining with its twelve subjects and grades; the light trails of the road form the key figures              |
+| 06:42          | The platform (`#bahnsteig`)                     | a split-flap board announces the seven projects as departures                                                      |
+| 07:02 to 08:02 | Seven projects (`#live-ticker` to `#bewerbung`) | each project passes by the train window as a scene of its own; the pointer looks through it at the real screenshot |
+| 08:12          | The city (`#stadt`)                             | every lit window of the house carries a skill as a note; switches light the windows of one layer of the stack      |
+| 08:38          | The lift (`#aufzug`)                            | one certificate per floor on the screen of the cabin, with a link to the PDF                                       |
+| 08:52          | The glass door (`#tuer`)                        | short profile, key facts and strengths                                                                             |
+| 09:00          | The table (`#tisch`)                            | invitation to a meeting                                                                                            |
+
+### How the film follows the scrolling
+
+- All pictures are painted on one WebGL2 canvas behind the page (`src/journey/picture/`). Words, buttons and links are ordinary HTML above it. Where the browser allows it, the painter runs in a worker on an `OffscreenCanvas`, so it keeps drawing while the page itself is busy.
+- The films are in `public/journey/`, each in a wide version (1280 × 720) and an upright one (580 × 900) for narrow windows; the stills are in `public/journey/stills/`. A film is a single file (`picture/reel.ts`): VP9 frames in short groups, the moment at which each frame is due and a coarse motion map per frame.
+- The frames are decoded with WebCodecs, on the processor where possible (`picture/projector.ts`). Between two frames the shader moves both along the motion map and blends them (`picture/stage.ts`), so the picture follows the scroll position evenly in both directions.
+- `src/journey/engine.ts` turns the scroll position into the progress of every station, shows and hides the words and moves the clock. `glide.ts` lets the page follow a mouse wheel softly instead of in jumps.
+- `picture/pace.ts` watches whether the pictures keep pace. On a busy computer the canvas gets slightly smaller until the movement is even again.
+- The film files are built from the source pictures and clips with a separate tool that is not part of this repository.
+
+| Effect           | Where                           | What happens                                                                                                                     |
+| ---------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Light switch     | `src/journey/lights.ts`         | the hall is dark until someone clicks, presses a key on the switch or starts to scroll                                           |
+| Key figures      | `src/journey/points.ts`         | the light trails of the road break into points that form one figure after the other; the same facts stand next to it as text     |
+| Departure board  | `src/journey/flaps.ts`          | the flaps of the board in the picture fall one after the other until the names of the projects stand there                       |
+| Train window     | `src/journey/picture/scenes.ts` | landscapes and project scenes pass by; around the pointer the scene opens and shows the real screenshot, a click shows all of it |
+| Steamed-up glass | `src/journey/glass.ts`          | the pointer wipes the glass clear, and scrolling clears it all                                                                   |
+| Liquid buttons   | `src/journey/liquid.ts`         | the colour of a button reaches for the pointer in drops and flows back                                                           |
+
+With reduced motion, and in browsers that cannot play the films, the same content appears as a plain page with still pictures from `src/assets/journey/` (`src/components/journey/JourneyMotion.tsx`).
+
+`e2e/journey.spec.ts` checks the journey in the browser: the film follows the scrolling in both directions, the board, the notes in the windows and the floors of the lift fit at several window sizes, the clock covers no words, keyboard and dialogs work, every document and skill is there, and the plain page needs no film.
+
+The sections below describe the scroll edition at `/de` and `/en`.
 
 ## Projects
 
@@ -52,13 +95,14 @@ Clicking the portrait in the header flies the photo to the center of the screen 
 
 ### Image sources
 
-| Image                                 | Source                                                                                                                                                                                                                                                                                                     |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/assets/projects/touren.webp`     | the applicant's own public repository (`Taris87/dispo-assistent`, `docs/images/planung-fahrzeug.webp`), unchanged; the card shows a crop, the details the whole image; test data only (test vehicles `XX-TS 001–003`). Map data © OpenStreetMap contributors (ODbL), the notice is on the image (`credit`) |
-| `src/assets/projects/live-ticker.png` | the applicant's own public demo (`taris87.github.io/n8n-live-ticker-dataflow`), scenario "Successful entry"                                                                                                                                                                                                |
-| `src/assets/projects/agenten.webp`    | illustration made for this application, cropped and brightened                                                                                                                                                                                                                                             |
-| `src/assets/projects/bewerbung.png`   | capture of this application (first world, production build)                                                                                                                                                                                                                                                |
-| other files in `src/assets/projects/` | screenshots of my own projects                                                                                                                                                                                                                                                                             |
+| Image                                    | Source                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/assets/projects/touren.webp`        | the applicant's own public repository (`Taris87/dispo-assistent`, `docs/images/planung-fahrzeug.webp`), unchanged; the card shows a crop, the details the whole image; test data only (test vehicles `XX-TS 001–003`). Map data © OpenStreetMap contributors (ODbL), the notice is on the image (`credit`) |
+| `src/assets/projects/live-ticker.png`    | the applicant's own public demo (`taris87.github.io/n8n-live-ticker-dataflow`), scenario "Successful entry"                                                                                                                                                                                                |
+| `src/assets/projects/agenten.webp`       | illustration made for this application, cropped and brightened                                                                                                                                                                                                                                             |
+| `src/assets/projects/bewerbung.png`      | capture of this application (first world, production build)                                                                                                                                                                                                                                                |
+| other files in `src/assets/projects/`    | screenshots of my own projects                                                                                                                                                                                                                                                                             |
+| `public/journey/`, `src/assets/journey/` | scenes of the journey, made for this application; the project pictures in the train window (`shot-*`) come from the project images above                                                                                                                                                                   |
 
 ## Development
 
